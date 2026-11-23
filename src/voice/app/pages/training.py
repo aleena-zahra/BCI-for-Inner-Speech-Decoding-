@@ -67,6 +67,8 @@ if settings.get("ica_components") is not None:
     ica_exclusions = {name: review["exclude"] for name, review in reviews.items()}
 
 if st.button("Train and evaluate", type="primary"):
+    st.session_state.trained_models.pop("active", None)
+    st.session_state.latent_embeddings.clear()
     try:
         if model_name == "CSP + SVM":
             preprocessor = EEGPreprocessor(**settings)
@@ -85,13 +87,14 @@ if st.button("Train and evaluate", type="primary"):
                     result = pipeline.evaluate_trial_holdout(
                         source.signals, source.labels, source.subjects, ica_exclusions=ica_exclusions
                     )
+            result["evaluation"] = evaluation
             st.session_state.trained_models["active"] = {
                 "kind": "CSP + SVM", "pipeline": pipeline, "result": result,
             }
         else:
             from voice.models.training import evaluate_deep_model
 
-            progress = st.progress(0, text="Preparing training folds…")
+            progress = st.progress(0, text=f"Preparing {model_name} training folds…")
             status = st.empty()
             fold_names = sorted(set(source.subjects))
             subject_count = len(fold_names) if evaluation == "Leave one subject out" else 1
@@ -100,7 +103,7 @@ if st.button("Train and evaluate", type="primary"):
                 fold_index = fold_names.index(fold) if fold in fold_names else 0
                 progress.progress(min(1.0, (fold_index * total_epochs + epoch) / (subject_count * total_epochs)))
                 status.caption(
-                    f"{fold} · epoch {epoch}/{total_epochs} · "
+                    f"{model_name} · {fold} · epoch {epoch}/{total_epochs} · "
                     f"validation accuracy {metrics['validation_accuracy']:.1%}"
                 )
 
@@ -121,13 +124,20 @@ if st.button("Train and evaluate", type="primary"):
             st.session_state.trained_models["active"] = {"kind": model_name, "result": result}
 
         st.session_state.latent_embeddings.clear()
-        st.success("Evaluation completed. Model weights and scores are available for interpretation.")
+        st.success(f"{model_name} evaluation completed. Model weights and scores are available for interpretation.")
     except Exception as exc:
         st.error(f"Training/evaluation failed: {exc}")
 
 trained = st.session_state.trained_models.get("active")
 if trained:
     result = trained["result"]
+    completed_model = trained["kind"]
+    completed_evaluation = result.get("evaluation")
+    if completed_model != model_name or completed_evaluation != evaluation:
+        st.info(f"The saved results belong to {completed_model} ({completed_evaluation or 'previous evaluation'}). Click Train and evaluate to run {model_name} with the selected strategy.")
+        st.stop()
+    st.subheader(f"{completed_model} results")
+    st.caption(f"Evaluation: {completed_evaluation}")
     st.metric("Accuracy", f"{result['accuracy']:.1%}")
     if "f1" in result:
         st.metric("Weighted F1", f"{result['f1']:.3f}")
@@ -141,6 +151,9 @@ if trained:
     st.subheader("Confusion matrix")
     st.dataframe(result["confusion_matrix"], use_container_width=True)
     history = result.get("history")
+    if not history and result.get("histories"):
+        history_fold = st.selectbox("Training history fold", list(result["histories"]), key="history_fold")
+        history = result["histories"][history_fold]
     if history:
         st.subheader("Training history")
         st.line_chart({
