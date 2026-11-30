@@ -63,8 +63,11 @@ class EEGTrainer:
                 signals, labels = signals.to(self.device), labels.to(self.device)
                 if training:
                     optimizer.zero_grad(set_to_none=True)
-                logits = self.model(signals)
-                loss = criterion(logits, labels)
+                if hasattr(self.model, "compute_loss"):
+                    loss, logits = self.model.compute_loss(signals, labels, criterion)
+                else:
+                    logits = self.model(signals)
+                    loss = criterion(logits, labels)
                 if training:
                     loss.backward()
                     torch.nn.utils.clip_grad_norm_(self.model.parameters(), max_norm=2.0)
@@ -129,28 +132,32 @@ class EEGTrainer:
 
 
 def _new_model(
-    name: str, n_classes: int, n_channels: int, n_timepoints: int,
-    patch_len: int, stride: int, use_revin: bool,
+    name: str,
+    n_classes: int,
+    n_channels: int,
+    n_timepoints: int,
+    patch_len: int,
+    stride: int,
+    use_revin: bool,
+    *,
+    sfreq: float = 250.0,
+    channel_names: list[str] | tuple[str, ...] | None = None,
+    model_kwargs: dict | None = None,
 ):
-    if name == "EEGNet":
-        from voice.models.eegnet import EEGNet
+    from voice.models.base import build_deep_model
 
-        return EEGNet(
-            n_classes=n_classes, n_channels=n_channels, n_timepoints=n_timepoints,
-            use_revin=use_revin,
-        )
-    if name == "EEGConformer":
-        from voice.models.eegconformer import EEGConformer
-
-        return EEGConformer(
-            n_classes=n_classes,
-            n_channels=n_channels,
-            n_timepoints=n_timepoints,
-            patch_len=patch_len,
-            stride=stride,
-            use_revin=use_revin,
-        )
-    raise ValueError(f"Unsupported deep model: {name}")
+    return build_deep_model(
+        name,
+        n_classes=n_classes,
+        n_channels=n_channels,
+        n_timepoints=n_timepoints,
+        sfreq=sfreq,
+        channel_names=channel_names,
+        patch_len=patch_len,
+        stride=stride,
+        use_revin=use_revin,
+        **(model_kwargs or {}),
+    )
 
 
 def _class_metrics(y_true, y_pred, labels):
@@ -180,6 +187,9 @@ def evaluate_deep_model(
     seed: int = 42,
     preprocessor=None,
     ica_exclusions=None,
+    sfreq: float | None = None,
+    channel_names: list[str] | tuple[str, ...] | None = None,
+    model_kwargs: dict | None = None,
     progress_callback: Callable[[str, int, int, dict[str, float]], None] | None = None,
 ) -> dict:
     """Train one or more folds and return scores plus fold-aligned latents.
@@ -225,9 +235,17 @@ def evaluate_deep_model(
         torch.manual_seed(seed + fold_number)
         if torch.cuda.is_available():
             torch.cuda.manual_seed_all(seed + fold_number)
+        effective_sfreq = (
+            float(sfreq)
+            if sfreq is not None
+            else float(getattr(preprocessor, "target_sfreq", getattr(preprocessor, "sfreq", 250.0)))
+        )
         model = _new_model(
             model_name, len(classes), X_train.shape[1], X_train.shape[2],
             patch_len, stride, use_revin,
+            sfreq=effective_sfreq,
+            channel_names=channel_names,
+            model_kwargs=model_kwargs,
         )
         trainer = EEGTrainer(model, batch_size=batch_size, seed=seed + fold_number)
 

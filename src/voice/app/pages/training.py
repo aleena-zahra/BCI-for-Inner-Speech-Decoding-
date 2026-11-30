@@ -2,6 +2,7 @@ import streamlit as st
 import pandas as pd
 
 from voice.evaluation.features import MultiBandCSPExtractor
+from voice.models.base import list_deep_models
 from voice.pipeline import InnerSpeechPipeline
 from voice.preprocessing.pipeline import EEGPreprocessor
 from voice.evaluation.splits import evaluation_folds
@@ -14,7 +15,7 @@ if not processed or not feature_settings or not raw_dataset:
     st.info("Load a dataset, run preprocessing, and save the feature configuration first.")
     st.stop()
 
-model_name = st.selectbox("Model", ["CSP + SVM", "EEGNet", "EEGConformer"], key="model_name")
+model_name = st.selectbox("Model", ["CSP + SVM", *list_deep_models()], key="model_name")
 evaluation = st.radio(
     "Evaluation strategy",
     ["Leave one subject out", "Stratified trial holdout"],
@@ -116,6 +117,8 @@ if st.button("Train and evaluate", type="primary"):
                 patch_len=feature_settings.get("patch_length", 25),
                 stride=feature_settings.get("stride", 6),
                 use_revin=feature_settings.get("use_revin", False),
+                sfreq=settings.get("target_sfreq", settings.get("sfreq", 250.0)),
+                channel_names=getattr(source, "channel_names", None),
                 progress_callback=report,
                 preprocessor=EEGPreprocessor(**settings),
                 ica_exclusions=ica_exclusions,

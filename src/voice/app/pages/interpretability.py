@@ -19,7 +19,7 @@ kind = trained.get("kind", "CSP + SVM")
 selected_fold = None
 model = None
 test_signals = None
-if kind in {"EEGNet", "EEGConformer"}:
+if kind != "CSP + SVM" and "fold_latents" in result:
     fold_names = list(result["fold_latents"])
     selected_fold = st.selectbox("Model fold", fold_names)
     features = np.asarray(result["fold_latents"][selected_fold])
@@ -96,8 +96,8 @@ if embedding and embedding.get("fold") == selected_fold and embedding.get("kind"
 elif embedding:
     st.info("Run the projection again for the selected model fold.")
 
-if kind == "EEGNet":
-    st.subheader("EEGNet input-gradient channel saliency")
+if kind != "CSP + SVM" and model is not None and not hasattr(model, "attention_maps"):
+    st.subheader(f"{kind} input-gradient channel saliency")
     st.caption("Absolute input gradients are summarized by channel; this is a sensitivity view, not a causal explanation.")
     dataset = st.session_state.raw_data["active"]["trials"]
     class_options = ["Predicted class", *[dataset.label_names[int(code) - 1] for code in result["classes"]]]
@@ -110,8 +110,8 @@ if kind == "EEGNet":
             st.bar_chart(pd.DataFrame({"channel": channel_names, "saliency": saliency}).set_index("channel"))
         except Exception as exc:
             st.error(f"Saliency calculation failed: {exc}")
-elif kind == "EEGConformer":
-    st.subheader("EEGConformer self-attention")
+elif kind != "CSP + SVM" and model is not None and hasattr(model, "attention_maps"):
+    st.subheader(f"{kind} self-attention")
     st.caption("Attention weights summarize token-to-token weighting; they should not be read as causal importance.")
     head_options = ["Average all heads", *range(model.blocks[0].attn.num_heads)]
     selected_head = st.selectbox("Attention head", head_options)

@@ -313,8 +313,11 @@ class EEGTrainer:
             y_batch = y_batch.to(self.device)
 
             self.optimizer.zero_grad()
-            logits = self.model(X_batch)
-            loss = self.criterion(logits, y_batch)
+            if hasattr(self.model, "compute_loss"):
+                loss, logits = self.model.compute_loss(X_batch, y_batch, self.criterion)
+            else:
+                logits = self.model(X_batch)
+                loss = self.criterion(logits, y_batch)
             loss.backward()
             
             # Gradient clipping for stable convergence

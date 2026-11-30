@@ -12,8 +12,13 @@ Run with:  streamlit run POC/app.py
 """
 
 import os
+import sys
 import io
 import re
+
+_SRC_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "src"))
+if _SRC_DIR not in sys.path:
+    sys.path.insert(0, _SRC_DIR)
 import glob
 import shutil
 import tempfile
@@ -659,7 +664,14 @@ elif stage == "4. Deep learning decoding models":
         with c_m1:
             model_type = st.radio(
                 "Select Decoding Architecture", 
-                ["EEG-Conformer (CNN + Multi-Head Self-Attention)", "EEGNet Baseline (~8.54K params)"],
+                [
+                    "EEG-Conformer (CNN + Multi-Head Self-Attention)",
+                    "EEGNet Baseline (~8.54K params)",
+                    "FBCNet (Multi-Band Log-Variance SOTA)",
+                    "Diff-E (Diffusion Imagined-Speech SOTA)",
+                    "LaBraM (Large Brain Foundation Model)",
+                    "EEGMamba (Criss-Cross Spatial-Temporal SOTA)",
+                ],
                 key="sel_model_arch"
             )
         with c_m2:
@@ -668,9 +680,10 @@ elif stage == "4. Deep learning decoding models":
             learning_rate = st.select_slider("Learning Rate", options=[1e-4, 5e-4, 1e-3, 2e-3, 5e-3], value=1e-3)
 
         if st.button("🚀 Train Decoding Model", key="btn_train_model"):
-            model_key = f"{lang}_{'conformer' if 'Conformer' in model_type else 'eegnet'}"
-            
+            from voice.models.base import build_deep_model
+
             if "Conformer" in model_type:
+                arch_key = "conformer"
                 model = EEGConformer(
                     n_classes=n_classes, 
                     n_channels=n_channels, 
@@ -682,13 +695,31 @@ elif stage == "4. Deep learning decoding models":
                     stride=6, 
                     dropout=0.2
                 )
-            else:
+            elif "EEGNet" in model_type:
+                arch_key = "eegnet"
                 model = EEGNet(
                     n_classes=n_classes, 
                     n_channels=n_channels, 
                     n_timepoints=n_timepoints,
                     dropout_rate=0.25
                 )
+            else:
+                registry_map = {
+                    "FBCNet": "FBCNet",
+                    "Diff-E": "DiffE",
+                    "LaBraM": "LaBraM",
+                    "EEGMamba": "EEGMamba",
+                }
+                reg_name = next(v for k, v in registry_map.items() if k in model_type)
+                arch_key = reg_name.lower()
+                model = build_deep_model(
+                    reg_name,
+                    n_classes=n_classes,
+                    n_channels=n_channels,
+                    n_timepoints=n_timepoints,
+                    sfreq=250.0,
+                )
+            model_key = f"{lang}_{arch_key}"
 
             trainer = EEGTrainer(model, lr=learning_rate, batch_size=batch_size)
 

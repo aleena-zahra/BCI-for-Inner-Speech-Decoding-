@@ -33,7 +33,7 @@ def scores():
     return {"accuracy": 0.5, "f1": 0.5, "confusion_matrix": np.eye(2)}
 
 
-@pytest.mark.parametrize("model", ["CSP + SVM", "EEGNet", "EEGConformer"])
+@pytest.mark.parametrize("model", ["CSP + SVM", "EEGNet", "EEGConformer", "FBCNet", "DiffE", "LaBraM", "EEGMamba"])
 @pytest.mark.parametrize("strategy", ["Leave one subject out", "Stratified trial holdout"])
 def test_selected_model_reaches_correct_backend(model, strategy):
     app = training_page()

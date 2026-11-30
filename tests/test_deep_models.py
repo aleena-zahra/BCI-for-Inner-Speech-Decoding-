@@ -3,14 +3,16 @@ import pytest
 
 torch = pytest.importorskip("torch")
 
+from voice.models.base import BaseEEGModel, build_deep_model, list_deep_models
 from voice.models.eegconformer import EEGConformer
 from voice.models.eegnet import EEGNet
+from voice.models.fbcnet import FBCNet
 from voice.models.training import evaluate_deep_model
 from voice.evaluation.interpretability import conformer_attention_summary, eegnet_channel_saliency
 from voice.preprocessing.pipeline import EEGPreprocessor
 
 
-@pytest.mark.parametrize("architecture", ["EEGNet", "EEGConformer"])
+@pytest.mark.parametrize("architecture", ["EEGNet", "EEGConformer", "FBCNet", "DiffE", "LaBraM", "EEGMamba"])
 def test_deep_model_training_returns_heldout_predictions(architecture):
     rng = np.random.default_rng(7)
     signals = rng.normal(size=(24, 8, 128)).astype(np.float32)
@@ -53,3 +55,20 @@ def test_conformer_patch_shape_and_eegnet_forward():
     head_batch = conformer_attention_summary(conformer, signals.numpy(), head=0, batch_size=2)
     assert np.allclose(head_one[0], head_batch[0], atol=1e-6)
     assert np.allclose(head_one[0].sum(axis=-1), 1.0, atol=1e-6)
+
+
+def test_unified_registry_and_fbcnet_contract():
+    assert set(["EEGNet", "EEGConformer", "FBCNet"]).issubset(set(list_deep_models()))
+    signals = torch.randn(4, 8, 128)
+    model = build_deep_model("FBCNet", n_classes=3, n_channels=8, n_timepoints=128, sfreq=128.0)
+    assert isinstance(model, BaseEEGModel)
+    assert isinstance(model, FBCNet)
+    features = model.extract_features(signals)
+    logits = model(signals)
+    assert features.ndim == 2 and features.shape[0] == 4
+    assert logits.shape == (4, 3)
+    loss, out_logits = model.compute_loss(signals, torch.tensor([0, 1, 2, 1]), torch.nn.CrossEntropyLoss())
+    assert loss.ndim == 0 and out_logits.shape == (4, 3)
+    importance = eegnet_channel_saliency(model, signals)
+    assert importance.shape == (8,)
+    assert np.isclose(importance.sum(), 1.0)
