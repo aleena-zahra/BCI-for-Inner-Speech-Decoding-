@@ -1,0 +1,2115 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>V.O.I.C.E. — Inner-Speech Workbench</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet" />
+  <style>
+    :root {
+      --canvas: #f7f6f0;
+      --sidebar: #141416;
+      --sidebar-hover: #25252b;
+      --ink: #141416;
+      --muted: #5c5c66;
+      --line: #e2dfd4;
+      --white: #ffffff;
+
+      /* Balanced 6-Color Editorial Palette */
+      --yellow: #f6e27f;
+      --pink: #f5c4e0;
+      --blue: #bbd8fb;
+      --purple: #dfc8fa;
+      --peach: #fad0b4;
+      --mint: #c5e1b8;
+
+      --sans: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
+      --mono: "JetBrains Mono", Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
+      background: var(--canvas);
+      color: var(--ink);
+      font-family: var(--sans);
+      min-height: 100vh;
+    }
+
+    /* Full-Viewport Single-Background Layout (No Box-in-a-Box) */
+    .shell {
+      width: 100%;
+      min-height: 100vh;
+      padding: 18px 24px 24px 18px;
+      display: flex;
+      gap: 22px;
+    }
+
+    /* Collapsible Icon-First Jet-Black Sidebar */
+    aside {
+      width: 72px;
+      flex-shrink: 0;
+      background: var(--sidebar);
+      color: #f4f4f6;
+      border-radius: 20px;
+      padding: 18px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: width 0.2s ease, padding 0.2s ease;
+      position: sticky;
+      top: 18px;
+      height: calc(100vh - 36px);
+      z-index: 30;
+    }
+
+    aside.expanded {
+      width: 224px;
+      padding: 18px 16px;
+    }
+
+    .sidebar-top {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding-bottom: 18px;
+      border-bottom: 1px solid #26262c;
+      margin-bottom: 14px;
+    }
+
+    aside.expanded .sidebar-top {
+      justify-content: space-between;
+    }
+
+    .brand-toggle {
+      background: #232329;
+      border: 1px solid #34343d;
+      color: #ffffff;
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: background 0.15s ease;
+      flex-shrink: 0;
+    }
+
+    .brand-toggle:hover {
+      background: var(--yellow);
+      color: var(--ink);
+      border-color: var(--yellow);
+    }
+
+    .brand-label {
+      display: none;
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: #ffffff;
+      padding-left: 4px;
+    }
+
+    aside.expanded .brand-label {
+      display: block;
+    }
+
+    nav {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .nav-btn {
+      width: 100%;
+      height: 44px;
+      background: transparent;
+      border: none;
+      color: #a1a1aa;
+      border-radius: 12px;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      transition: background 0.15s ease, color 0.15s ease;
+      position: relative;
+      padding: 0 12px;
+    }
+
+    aside.expanded .nav-btn {
+      justify-content: flex-start;
+    }
+
+    .nav-btn:hover {
+      background: var(--sidebar-hover);
+      color: #ffffff;
+    }
+
+    .nav-btn.active {
+      background: #ffffff;
+      color: var(--ink);
+    }
+
+    .nav-text {
+      display: none;
+      white-space: nowrap;
+    }
+
+    aside.expanded .nav-text {
+      display: inline;
+    }
+
+    /* Hover Tooltip when Collapsed */
+    aside:not(.expanded) .nav-btn::after {
+      content: attr(data-tooltip);
+      position: absolute;
+      left: 60px;
+      top: 50%;
+      transform: translateY(-50%) translateX(-4px);
+      background: var(--ink);
+      color: #ffffff;
+      padding: 7px 12px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.14s ease, transform 0.14s ease;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22);
+      z-index: 50;
+    }
+
+    aside:not(.expanded) .nav-btn:hover::after {
+      opacity: 1;
+      transform: translateY(-50%) translateX(0);
+    }
+
+    .sidebar-bottom {
+      border-top: 1px solid #26262c;
+      padding-top: 14px;
+      text-align: center;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: #71717a;
+    }
+
+    aside.expanded .sidebar-bottom {
+      text-align: left;
+      padding-left: 6px;
+    }
+
+    /* Workspace */
+    .workspace {
+      flex: 1;
+      min-width: 0;
+      max-width: 1380px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* Top Bar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      min-height: 46px;
+    }
+
+    .search-pill {
+      flex: 1;
+      max-width: 680px;
+      height: 44px;
+      background: var(--white);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 0 8px 0 6px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .search-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: var(--pink);
+      color: var(--ink);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .search-input {
+      border: none;
+      outline: none;
+      background: transparent;
+      font-family: var(--sans);
+      font-size: 13px;
+      color: var(--ink);
+      flex: 1;
+      min-width: 120px;
+    }
+
+    .filter-chips {
+      display: flex;
+      gap: 5px;
+    }
+
+    .chip {
+      border: 1px solid var(--line);
+      background: var(--canvas);
+      color: var(--muted);
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .chip.active {
+      background: var(--ink);
+      color: #ffffff;
+      border-color: var(--ink);
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .busy-pill {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: var(--yellow);
+      color: var(--ink);
+      display: none;
+    }
+
+    .busy-pill.show {
+      display: inline-block;
+    }
+
+    .alert {
+      display: none;
+      padding: 12px 16px;
+      border-radius: 14px;
+      background: #fee2e2;
+      border: 1px solid #fca5a5;
+      color: #991b1b;
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .alert.show {
+      display: block;
+    }
+
+    .tab-pane {
+      display: none;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .tab-pane.active {
+      display: flex;
+    }
+
+    .page-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .page-title {
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+    }
+
+    .page-sub {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* Strict Uniform Grids */
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .grid-5 {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .card {
+      border-radius: 20px;
+      padding: 20px 22px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-width: 0;
+    }
+
+    .h-kpi {
+      height: 124px;
+    }
+
+    .h-chart {
+      height: 320px;
+    }
+
+    .h-panel {
+      height: 340px;
+    }
+
+    .h-stage {
+      height: 92px;
+      cursor: pointer;
+      transition: transform 0.14s ease;
+    }
+
+    .h-stage:hover {
+      transform: translateY(-2px);
+    }
+
+    .bg-yellow {
+      background: var(--yellow);
+    }
+
+    .bg-pink {
+      background: var(--pink);
+    }
+
+    .bg-blue {
+      background: var(--blue);
+    }
+
+    .bg-purple {
+      background: var(--purple);
+    }
+
+    .bg-peach {
+      background: var(--peach);
+    }
+
+    .bg-mint {
+      background: var(--mint);
+    }
+
+    .bg-white {
+      background: var(--white);
+      border: 1px solid var(--line);
+    }
+
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      flex-shrink: 0;
+    }
+
+    .card-title {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+    }
+
+    .card-meta {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      opacity: 0.7;
+      text-transform: uppercase;
+    }
+
+    .kpi-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      opacity: 0.7;
+    }
+
+    .kpi-value {
+      font-family: var(--mono);
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+
+    .kpi-foot {
+      font-size: 12px;
+      font-weight: 500;
+      opacity: 0.75;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    select {
+      background: var(--canvas);
+      border: 1.5px solid var(--line);
+      color: var(--ink);
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-family: var(--mono);
+      outline: none;
+    }
+
+    input:focus,
+    select:focus {
+      border-color: var(--ink);
+      background: var(--white);
+    }
+
+    .btn {
+      padding: 10px 18px;
+      border-radius: 999px;
+      border: 1.5px solid transparent;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      font-family: var(--sans);
+    }
+
+    .btn-dark {
+      background: var(--ink);
+      color: #ffffff;
+    }
+
+    .btn-dark:hover {
+      opacity: 0.86;
+    }
+
+    .btn-outline {
+      background: var(--white);
+      color: var(--ink);
+      border-color: var(--line);
+    }
+
+    .btn-outline:hover {
+      border-color: var(--ink);
+    }
+
+    .btn-sm {
+      padding: 7px 14px;
+      font-size: 12px;
+    }
+
+    .scroll-body {
+      flex: 1;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .run-row {
+      background: var(--canvas);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      margin-bottom: 8px;
+    }
+
+    .run-row:hover {
+      border-color: var(--ink);
+    }
+
+    .run-row.selected {
+      background: var(--pink);
+      border-color: transparent;
+    }
+
+    .run-tag {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--white);
+    }
+
+    .canvas-wrap {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      width: 100%;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .bar-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+
+    .bar-label {
+      width: 110px;
+      font-weight: 600;
+      text-align: right;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .bar-track {
+      flex: 1;
+      height: 14px;
+      background: rgba(20, 20, 22, 0.08);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    .bar-val {
+      width: 52px;
+      font-weight: 700;
+    }
+
+    table.cm {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 3px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+    }
+
+    table.cm th {
+      font-size: 10.5px;
+      color: var(--muted);
+      padding: 3px;
+    }
+
+    table.cm td {
+      text-align: center;
+      padding: 6px;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.75);
+      font-weight: 700;
+    }
+
+    table.cm td.diag {
+      background: var(--ink);
+      color: var(--yellow);
+    }
+
+    .sim-word {
+      font-family: var(--mono);
+      font-size: 36px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+
+    .pill-dark {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: var(--ink);
+      color: #ffffff;
+    }
+
+    @media (max-width: 1080px) {
+
+      .grid-4,
+      .grid-5 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .grid-2,
+      .grid-3 {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="shell">
+    <!-- Collapsible Icon-First Sidebar -->
+    <aside id="sidebar">
+      <div>
+        <div class="sidebar-top">
+          <span class="brand-label">V.O.I.C.E.</span>
+          <button class="brand-toggle" onclick="toggleSidebar()" title="Open / Close Menu">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="18" x2="21" y2="18" />
+            </svg>
+          </button>
+        </div>
+
+        <nav>
+          <button class="nav-btn active" data-tab="overview" data-tooltip="Overview">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="3" width="7" height="7" rx="1" />
+              <rect x="14" y="3" width="7" height="7" rx="1" />
+              <rect x="14" y="14" width="7" height="7" rx="1" />
+              <rect x="3" y="14" width="7" height="7" rx="1" />
+            </svg>
+            <span class="nav-text">Overview</span>
+          </button>
+          <button class="nav-btn" data-tab="dataset" data-tooltip="1. Dataset">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <ellipse cx="12" cy="5" rx="9" ry="3" />
+              <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3" />
+              <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5" />
+            </svg>
+            <span class="nav-text">1. Dataset</span>
+          </button>
+          <button class="nav-btn" data-tab="preprocessing" data-tooltip="2. Signal DSP">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="4" y1="21" x2="4" y2="14" />
+              <line x1="4" y1="10" x2="4" y2="3" />
+              <line x1="12" y1="21" x2="12" y2="12" />
+              <line x1="12" y1="8" x2="12" y2="3" />
+              <line x1="20" y1="21" x2="20" y2="16" />
+              <line x1="20" y1="12" x2="20" y2="3" />
+            </svg>
+            <span class="nav-text">2. Signal DSP</span>
+          </button>
+          <button class="nav-btn" data-tab="features" data-tooltip="3. Patching">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="3" width="18" height="18" rx="2" />
+              <path d="M3 9h18" />
+              <path d="M9 21V9" />
+            </svg>
+            <span class="nav-text">3. Patching</span>
+          </button>
+          <button class="nav-btn" data-tab="training" data-tooltip="4. Models">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="4" y="4" width="16" height="16" rx="2" />
+              <rect x="9" y="9" width="6" height="6" />
+            </svg>
+            <span class="nav-text">4. Models</span>
+          </button>
+          <button class="nav-btn" data-tab="latent" data-tooltip="5. Latent Lab">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polygon points="12 2 2 7 12 12 22 7 12 2" />
+              <polyline points="2 17 12 22 22 17" />
+              <polyline points="2 12 12 17 22 12" />
+            </svg>
+            <span class="nav-text">5. Latent Lab</span>
+          </button>
+          <button class="nav-btn" data-tab="simulator" data-tooltip="Safety Gate">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            </svg>
+            <span class="nav-text">Safety Gate</span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="sidebar-bottom">
+        <span class="nav-text">FAST-NUCES FYP</span>
+        <span class="icon-only-mark">V</span>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="workspace">
+      <div class="topbar">
+        <div class="search-pill" id="overview-search-bar">
+          <div class="search-icon">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+          </div>
+          <input id="global-search" class="search-input" placeholder="Filter models or runs..."
+            oninput="renderOverview()" />
+          <div class="filter-chips">
+            <button class="chip active" data-cat="All" onclick="setCategory('All')">All</button>
+            <button class="chip" data-cat="Deep Learning" onclick="setCategory('Deep Learning')">Deep</button>
+            <button class="chip" data-cat="Foundation" onclick="setCategory('Foundation')">Foundation</button>
+            <button class="chip" data-cat="Classical" onclick="setCategory('Classical')">Classical</button>
+          </div>
+        </div>
+
+        <div class="top-actions">
+          <span id="busy-pill" class="busy-pill">Running...</span>
+          <button class="btn btn-outline btn-sm" onclick="runFullPipeline('__DEMO__')">Run Full Demo</button>
+          <button class="btn btn-dark btn-sm" onclick="switchTab('dataset')">Load BIDS Data</button>
+        </div>
+      </div>
+
+      <div id="error-box" class="alert"></div>
+
+      <!-- ==================== OVERVIEW ==================== -->
+      <section id="tab-overview" class="tab-pane active">
+        <div class="page-head">
+          <div>
+            <h1 class="page-title">V.O.I.C.E. Overview</h1>
+            <p class="page-sub">Inner-speech EEG decoding, SOTA benchmarks, latent geometry, and safety gating.</p>
+          </div>
+        </div>
+
+        <div class="grid-4">
+          <div class="card h-kpi bg-yellow">
+            <div class="kpi-label">Top Accuracy</div>
+            <div class="kpi-value" id="ov-top-acc">--</div>
+            <div class="kpi-foot" id="ov-best-name">No runs yet</div>
+          </div>
+          <div class="card h-kpi bg-pink">
+            <div class="kpi-label">Calibrated ECE</div>
+            <div class="kpi-value" id="ov-ece">--</div>
+            <div class="kpi-foot" id="ov-f1">Weighted F1: --</div>
+          </div>
+          <div class="card h-kpi bg-blue">
+            <div class="kpi-label">Gated Accuracy</div>
+            <div class="kpi-value" id="ov-gated">--</div>
+            <div class="kpi-foot" id="ov-abstain">Threshold tau = 0.65</div>
+          </div>
+          <div class="card h-kpi bg-mint">
+            <div class="kpi-label">Active Dataset</div>
+            <div class="kpi-value" id="ov-trials">--</div>
+            <div class="kpi-foot" id="ov-ch">Load BIDS or Run Full Demo</div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card h-chart bg-purple">
+            <div class="card-head">
+              <span class="card-title">Model Accuracy vs. Chance (25%)</span>
+              <span class="card-meta" id="ov-runs-count">7 Architectures</span>
+            </div>
+            <div class="canvas-wrap"><canvas id="canvas-bento-bars"></canvas></div>
+          </div>
+          <div class="card h-chart bg-peach">
+            <div class="card-head">
+              <span class="card-title" id="ov-conv-title">Training &amp; Validation Accuracy</span>
+              <span class="card-meta" id="ov-time">Epoch Curve</span>
+            </div>
+            <div class="canvas-wrap"><canvas id="canvas-bento-curve"></canvas></div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card h-panel bg-white">
+            <div class="card-head">
+              <span class="card-title">Saved Experiment Runs</span>
+              <span class="card-meta" id="ov-list-count">0 saved</span>
+            </div>
+            <div class="scroll-body" id="ov-run-list"></div>
+          </div>
+
+          <div class="card h-panel bg-blue">
+            <div class="card-head">
+              <span class="card-title" id="det-name">Run Inspector</span>
+              <span class="pill-dark" id="det-split">--</span>
+            </div>
+            <div class="scroll-body" id="det-body" style="font-size:13px;">
+              Click <strong>Run Full Demo</strong> above or load your BIDS dataset to run all stages automatically.
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-5" id="pipeline-row"></div>
+      </section>
+
+      <!-- ==================== 1. DATASET ==================== -->
+      <section id="tab-dataset" class="tab-pane">
+        <div class="page-head">
+          <div>
+            <h1 class="page-title">1. Dataset</h1>
+            <p class="page-sub">Paste your local BIDS folder path and load or run the full 5-stage pipeline.</p>
+          </div>
+        </div>
+
+        <!-- 3 Equal Language Slots (English, Spanish, Chinese) -->
+        <div class="grid-3">
+          <div class="card h-stage bg-blue" id="slot-English" onclick="selectLanguageSlot('English')">
+            <div class="card-meta" id="slot-meta-English">ACTIVE SLOT</div>
+            <div style="font-size:17px;font-weight:800;">English Corpus</div>
+          </div>
+          <div class="card h-stage bg-pink" id="slot-Spanish" onclick="selectLanguageSlot('Spanish')">
+            <div class="card-meta" id="slot-meta-Spanish">EMPTY</div>
+            <div style="font-size:17px;font-weight:800;">Spanish Corpus</div>
+          </div>
+          <div class="card h-stage bg-yellow" id="slot-Chinese" onclick="selectLanguageSlot('Chinese')">
+            <div class="card-meta" id="slot-meta-Chinese">EMPTY</div>
+            <div style="font-size:17px;font-weight:800;">Chinese Corpus</div>
+          </div>
+        </div>
+
+        <div class="card bg-white" style="gap:14px;">
+          <div class="row" style="justify-content:space-between;">
+            <span class="kpi-label">Target Language Slot: <strong id="ds-active-lang"
+                style="color:var(--ink);">English</strong></span>
+          </div>
+          <div class="row">
+            <input type="text" id="ds-path" style="flex:1; min-width:320px;"
+              placeholder="Enter local BIDS dataset folder path (e.g. D:/datasets/inner-speech/sub-01)" />
+            <button class="btn btn-dark" onclick="loadDataset()">Load Local Path</button>
+            <button class="btn btn-outline" onclick="runFullPipeline()">Load &amp; Run All Stages</button>
+          </div>
+          <div class="row" style="border-top:1px solid var(--line); padding-top:14px; justify-content:space-between;">
+            <div class="row">
+              <span class="kpi-label">Or Upload BIDS ZIP Archive:</span>
+              <input type="file" id="ds-zip" accept=".zip" style="font-family:var(--mono); font-size:12px;" />
+            </div>
+            <button class="btn btn-dark btn-sm" onclick="uploadZipDataset()">Upload &amp; Load ZIP</button>
+          </div>
+        </div>
+
+        <div id="ds-content" style="display:none; flex-direction:column; gap:16px;">
+          <div class="grid-5">
+            <div class="card h-kpi bg-yellow">
+              <div class="kpi-label">Trials</div>
+              <div class="kpi-value" id="ds-trials">--</div>
+              <div class="kpi-foot" id="ds-classes">--</div>
+            </div>
+            <div class="card h-kpi bg-pink">
+              <div class="kpi-label">Channels</div>
+              <div class="kpi-value" id="ds-ch">--</div>
+              <div class="kpi-foot" id="ds-sfreq">--</div>
+            </div>
+            <div class="card h-kpi bg-blue">
+              <div class="kpi-label">Duration</div>
+              <div class="kpi-value" id="ds-dur">--</div>
+              <div class="kpi-foot" id="ds-dur-sub">--</div>
+            </div>
+            <div class="card h-kpi bg-purple">
+              <div class="kpi-label">Subjects</div>
+              <div class="kpi-value" id="ds-subj">--</div>
+              <div class="kpi-foot" id="ds-subj-list">--</div>
+            </div>
+            <div class="card h-kpi bg-mint">
+              <div class="kpi-label">Signal Health</div>
+              <div class="kpi-value" id="ds-health">--</div>
+              <div class="kpi-foot" id="ds-health-sub">--</div>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="card h-chart bg-white">
+              <div class="card-head"><span class="card-title">Multi-Channel EEG (Trial 0)</span></div>
+              <div class="canvas-wrap"><canvas id="canvas-wave"></canvas></div>
+            </div>
+            <div class="card h-chart bg-peach">
+              <div class="card-head"><span class="card-title">Class Balance</span></div>
+              <div class="scroll-body" id="ds-class-bars"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 2. SIGNAL DSP ==================== -->
+      <section id="tab-preprocessing" class="tab-pane">
+        <div class="page-head">
+          <div>
+            <h1 class="page-title">2. Signal DSP</h1>
+            <p class="page-sub">Bandpass, notch, CAR, resampling, and Z-score normalization.</p>
+          </div>
+        </div>
+
+        <div class="card bg-white" style="gap:14px;">
+          <div class="row" style="align-items:flex-end;">
+            <div style="width:105px;">
+              <div class="kpi-label" style="margin-bottom:6px;">Low Hz</div><input type="number" id="pp-low" value="0.5"
+                step="0.5" style="width:100%;" />
+            </div>
+            <div style="width:105px;">
+              <div class="kpi-label" style="margin-bottom:6px;">High Hz</div><input type="number" id="pp-high"
+                value="100" step="5" style="width:100%;" />
+            </div>
+            <div style="width:105px;">
+              <div class="kpi-label" style="margin-bottom:6px;">Notch Hz</div><input type="number" id="pp-notch"
+                value="50" step="10" style="width:100%;" />
+            </div>
+            <div style="width:115px;">
+              <div class="kpi-label" style="margin-bottom:6px;">Target Hz</div><input type="number" id="pp-sfreq"
+                value="250" step="50" style="width:100%;" />
+            </div>
+            <div style="width:100px;">
+              <div class="kpi-label" style="margin-bottom:6px;">t_start (s)</div><input type="number" id="pp-t0"
+                value="1.5" step="0.1" style="width:100%;" />
+            </div>
+            <div style="width:100px;">
+              <div class="kpi-label" style="margin-bottom:6px;">t_end (s)</div><input type="number" id="pp-t1"
+                value="3.5" step="0.1" style="width:100%;" />
+            </div>
+            <div style="width:155px;">
+              <div class="row" style="justify-content:space-between; margin-bottom:6px;">
+                <span class="kpi-label">ICA Comp.</span>
+                <span style="font-family:var(--mono);font-size:12px;font-weight:700;" id="pp-ica-val">15</span>
+              </div>
+              <input type="range" id="pp-ica" min="0" max="30" value="15" style="width:100%; accent-color:#141416;"
+                oninput="document.getElementById('pp-ica-val').textContent=this.value" />
+            </div>
+            <label
+              style="font-family:var(--mono);font-size:12px;font-weight:700;padding:10px 6px;display:flex;gap:6px;align-items:center;"><input
+                type="checkbox" id="pp-car" checked /> CAR</label>
+            <button class="btn btn-dark" onclick="runPreprocess()">Run 9-Stage DSP</button>
+          </div>
+        </div>
+
+        <div id="pp-results" style="display:none; flex-direction:column; gap:16px;">
+          <div class="grid-4">
+            <div class="card h-kpi bg-blue">
+              <div class="kpi-label">Clean Tensor</div>
+              <div class="kpi-value" id="pp-shape">--</div>
+              <div class="kpi-foot">Trials x Channels x Time</div>
+            </div>
+            <div class="card h-kpi bg-mint">
+              <div class="kpi-label">Retained Trials</div>
+              <div class="kpi-value" id="pp-kept">--</div>
+              <div class="kpi-foot" id="pp-drop">--</div>
+            </div>
+            <div class="card h-kpi bg-yellow">
+              <div class="kpi-label">Output Rate</div>
+              <div class="kpi-value" id="pp-out-sfreq">--</div>
+              <div class="kpi-foot">Gamma Preserved · P300 Rejected</div>
+            </div>
+            <div class="card h-kpi bg-pink">
+              <div class="kpi-label">Artifact Cleaning</div>
+              <div class="kpi-value" id="pp-ica-out">--</div>
+              <div class="kpi-foot">FastICA + CAR + Z-Score</div>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="card h-chart bg-white">
+              <div class="card-head">
+                <span class="card-title">Power Spectral Density (Before Preprocessing)</span>
+                <span class="card-meta">dB/Hz vs. Frequency</span>
+              </div>
+              <div class="canvas-wrap"><canvas id="canvas-psd-before"></canvas></div>
+            </div>
+            <div class="card h-chart bg-white">
+              <div class="card-head">
+                <span class="card-title">Power Spectral Density (After Preprocessing &amp; CAR)</span>
+                <span class="card-meta">dB/Hz vs. Frequency</span>
+              </div>
+              <div class="canvas-wrap"><canvas id="canvas-psd-after"></canvas></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 3. PATCHING ==================== -->
+      <section id="tab-features" class="tab-pane">
+        <div class="page-head">
+          <div>
+            <h1 class="page-title">3. Patching &amp; Spectra</h1>
+            <p class="page-sub">Overlapping temporal tokens (P=25, S=6), Delta–Gamma band power (30–100 Hz), and STFT spectrogram.</p>
+          </div>
+        </div>
+
+        <div class="card bg-white">
+          <div class="row" style="align-items:flex-end;">
+            <div style="width:155px;">
+              <div class="row" style="justify-content:space-between; margin-bottom:6px;">
+                <span class="kpi-label">Patch P</span>
+                <span style="font-family:var(--mono);font-size:11px;font-weight:700;" id="ft-p-ms">100 ms</span>
+              </div>
+              <input type="number" id="ft-p" value="25" min="8" max="100" style="width:100%;"
+                oninput="document.getElementById('ft-p-ms').textContent=(this.value/250*1000).toFixed(0)+' ms'" />
+            </div>
+            <div style="width:155px;">
+              <div class="row" style="justify-content:space-between; margin-bottom:6px;">
+                <span class="kpi-label">Stride S</span>
+                <span style="font-family:var(--mono);font-size:11px;font-weight:700;" id="ft-s-ms">24 ms</span>
+              </div>
+              <input type="number" id="ft-s" value="6" min="2" max="50" style="width:100%;"
+                oninput="document.getElementById('ft-s-ms').textContent=(this.value/250*1000).toFixed(0)+' ms'" />
+            </div>
+            <div style="width:155px;">
+              <div class="kpi-label" style="margin-bottom:6px;">Spectrogram Ch.</div>
+              <select id="ft-ch" style="width:100%;"><option value="0">Ch 0 (Fp1)</option></select>
+            </div>
+            <button class="btn btn-dark" onclick="runFeatures()">Extract Patches &amp; Spectra</button>
+          </div>
+        </div>
+
+        <div id="ft-results" style="display:none; flex-direction:column; gap:16px;">
+          <div class="grid-3">
+            <div class="card h-kpi bg-pink">
+              <div class="kpi-label">Temporal Tokens</div>
+              <div class="kpi-value" id="ft-patches">--</div>
+              <div class="kpi-foot" id="ft-ms">--</div>
+            </div>
+            <div class="card h-kpi bg-yellow">
+              <div class="kpi-label">Token Dim</div>
+              <div class="kpi-value" id="ft-dim">--</div>
+              <div class="kpi-foot">Channels x Patch</div>
+            </div>
+            <div class="card h-kpi bg-purple">
+              <div class="kpi-label">Trials Ready</div>
+              <div class="kpi-value" id="ft-trials">--</div>
+              <div class="kpi-foot" id="ft-source-note">Sequence Encoded</div>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="card h-chart bg-mint">
+              <div class="card-head">
+                <span class="card-title">Spectral Band Power (Delta — Gamma)</span>
+                <span class="card-meta">Welch Mean Power</span>
+              </div>
+              <div class="canvas-wrap"><canvas id="canvas-bands"></canvas></div>
+            </div>
+            <div class="card h-chart bg-white">
+              <div class="card-head">
+                <span class="card-title" id="ft-spec-title">STFT Spectrogram (Trial 0)</span>
+                <span class="card-meta">Hz vs. Time (s)</span>
+              </div>
+              <div class="canvas-wrap"><canvas id="canvas-spec"></canvas></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 4. MODELS ==================== -->
+      <section id="tab-training" class="tab-pane">
+        <div class="page-head">
+          <div>
+            <h1 class="page-title">4. SOTA Model Training</h1>
+            <p class="page-sub">All 7 models routed through the unified BaseEEGModel wrapper.</p>
+          </div>
+        </div>
+
+        <div class="card bg-white">
+          <div class="row" style="align-items:flex-end;">
+            <div style="flex:2; min-width:200px;">
+              <div class="kpi-label" style="margin-bottom:6px;">Architecture</div><select id="tr-model"
+                style="width:100%;"></select>
+            </div>
+            <div style="flex:1; min-width:140px;">
+              <div class="kpi-label" style="margin-bottom:6px;">Split</div><select id="tr-strategy" style="width:100%;">
+                <option value="trial">Trial Holdout</option>
+                <option value="loso">LOSO (Cross-Subject)</option>
+              </select>
+            </div>
+            <div style="width:88px;">
+              <div class="kpi-label" style="margin-bottom:6px;">Epochs</div><input type="number" id="tr-epochs"
+                value="10" min="1" max="100" style="width:100%;" />
+            </div>
+            <div style="width:88px;">
+              <div class="kpi-label" style="margin-bottom:6px;">Batch</div><select id="tr-batch" style="width:100%;">
+                <option>8</option>
+                <option selected>16</option>
+                <option>32</option>
+              </select>
+            </div>
+            <div style="width:102px;">
+              <div class="kpi-label" style="margin-bottom:6px;">Learn Rate</div><select id="tr-lr" style="width:100%;">
+                <option value="0.0001">1e-4</option>
+                <option value="0.0005">5e-4</option>
+                <option value="0.001" selected>1e-3</option>
+                <option value="0.002">2e-3</option>
+                <option value="0.005">5e-3</option>
+              </select>
+            </div>
+            <button class="btn btn-dark" onclick="runTraining()">Run Training</button>
+          </div>
+        </div>
+
+        <div id="tr-results" style="display:none; flex-direction:column; gap:16px;">
+          <div class="grid-4">
+            <div class="card h-kpi bg-yellow"><div class="kpi-label">Accuracy</div><div class="kpi-value" id="tr-acc">--</div><div class="kpi-foot" id="tr-chance">Chance: --</div></div>
+            <div class="card h-kpi bg-pink"><div class="kpi-label">Weighted F1</div><div class="kpi-value" id="tr-f1">--</div><div class="kpi-foot" id="tr-model-foot">--</div></div>
+            <div class="card h-kpi bg-blue"><div class="kpi-label">Precision</div><div class="kpi-value" id="tr-prec">--</div><div class="kpi-foot">Weighted Macro</div></div>
+            <div class="card h-kpi bg-mint"><div class="kpi-label">Recall</div><div class="kpi-value" id="tr-rec">--</div><div class="kpi-foot">Weighted Macro</div></div>
+          </div>
+          <div class="grid-2">
+            <div class="card h-chart bg-pink">
+              <div class="card-head">
+                <span class="card-title" id="tr-curve-title">Convergence</span>
+                <span class="pill-dark" id="tr-curve-meta">--</span>
+              </div>
+              <div class="canvas-wrap"><canvas id="canvas-history"></canvas></div>
+            </div>
+            <div class="card h-chart bg-yellow">
+              <div class="card-head"><span class="card-title">Confusion Matrix</span></div>
+              <div class="scroll-body" id="tr-cm"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 5. LATENT LAB ==================== -->
+      <section id="tab-latent" class="tab-pane">
+        <div class="page-head">
+          <div>
+            <h1 class="page-title">5. Latent Lab</h1>
+            <p class="page-sub">Word-vs-Subject manifold separation, channel saliency, and Conformer self-attention.</p>
+          </div>
+        </div>
+
+        <div class="card bg-white row" style="justify-content:space-between;">
+          <div class="row">
+            <button class="btn btn-dark btn-sm" id="btn-m-UMAP" onclick="setAuditMethod('UMAP')">UMAP</button>
+            <button class="btn btn-outline btn-sm" id="btn-m-t-SNE" onclick="setAuditMethod('t-SNE')">t-SNE</button>
+            <button class="btn btn-outline btn-sm" id="btn-m-PCA" onclick="setAuditMethod('PCA')">PCA</button>
+            <span style="width:1px;height:20px;background:var(--line);margin:0 4px;"></span>
+            <button class="btn btn-outline btn-sm" onclick="setColorBy('word')">Word Class</button>
+            <button class="btn btn-outline btn-sm" onclick="setColorBy('subject')">Subject ID</button>
+          </div>
+          <button class="btn btn-dark btn-sm" onclick="runAudit()">Compute Audit</button>
+        </div>
+
+        <div id="latent-results" style="display:none; flex-direction:column; gap:16px;">
+          <div class="grid-3">
+            <div class="card h-kpi bg-pink">
+              <div class="kpi-label">Word Silhouette</div>
+              <div class="kpi-value" id="lat-word">--</div>
+              <div class="kpi-foot">Semantic separation</div>
+            </div>
+            <div class="card h-kpi bg-blue">
+              <div class="kpi-label">Subject Silhouette</div>
+              <div class="kpi-value" id="lat-subj">--</div>
+              <div class="kpi-foot">Speaker confound</div>
+            </div>
+            <div class="card h-kpi bg-yellow">
+              <div class="kpi-label">Intra / Inter Ratio</div>
+              <div class="kpi-value" id="lat-ratio">--</div>
+              <div class="kpi-foot">Cluster tightness</div>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="card h-chart bg-white">
+              <div class="card-head"><span class="card-title" id="lat-title">Embedding Space</span>
+                <div class="row" id="lat-legend" style="font-family:var(--mono);font-size:11px;"></div>
+              </div>
+              <div class="canvas-wrap"><canvas id="canvas-scatter"></canvas></div>
+            </div>
+            <div class="card h-chart bg-peach">
+              <div class="card-head"><span class="card-title">Top Channel Saliency</span></div>
+              <div class="scroll-body" id="lat-saliency"></div>
+            </div>
+          </div>
+          <div id="lat-attn-wrap" class="card h-chart bg-white" style="display:none;">
+            <div class="card-head">
+              <span class="card-title">Conformer Multi-Head Self-Attention (Temporal Patch Matrix)</span>
+              <span class="card-meta">Query Patch vs. Key Patch</span>
+            </div>
+            <div class="canvas-wrap"><canvas id="canvas-attn"></canvas></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SAFETY GATE ==================== -->
+      <section id="tab-simulator" class="tab-pane">
+        <div class="page-head">
+          <div>
+            <h1 class="page-title">Safety Gate</h1>
+            <p class="page-sub">Calibrated abstention control for safe assistive speech decoding.</p>
+          </div>
+        </div>
+
+        <div class="card bg-white row" style="justify-content:space-between; gap:24px;">
+          <div style="flex:1; min-width:260px;">
+            <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+              <span class="kpi-label">Confidence Threshold (tau)</span>
+              <span style="font-family:var(--mono);font-weight:800;" id="sim-tau-val">0.65</span>
+            </div>
+            <input type="range" id="sim-tau" min="0.25" max="0.95" step="0.05" value="0.65"
+              style="width:100%; accent-color:#141416;" oninput="onTauChange(this.value)" />
+          </div>
+          <div class="row">
+            <button class="btn btn-outline btn-sm" id="btn-tts" onclick="toggleTTS()">Voice ON</button>
+            <button class="btn btn-dark" onclick="nextTrial()">Decode Next Trial</button>
+          </div>
+        </div>
+
+        <div id="sim-results" style="display:none;" class="grid-2">
+          <div class="card h-chart bg-mint" id="sim-card">
+            <div class="card-head"><span class="card-title" id="sim-trial-meta">Decoded Output</span></div>
+            <div>
+              <div class="sim-word" id="sim-output">--</div>
+              <div class="kpi-foot" id="sim-conf">--</div>
+            </div>
+            <div><span class="pill-dark" id="sim-badge">--</span></div>
+          </div>
+          <div class="card h-chart bg-white">
+            <div class="card-head"><span class="card-title">Class Probabilities</span></div>
+            <div class="scroll-body" id="sim-probs"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const PALETTE = ["#db2777", "#2563eb", "#ca8a04", "#7c3aed", "#059669", "#ea580c", "#0891b2"];
+    const ALL_ARCHS = ["CSP + SVM", "EEGNet", "EEGConformer", "FBCNet", "DiffE", "LaBraM", "EEGMamba"];
+    const state = {
+      models: [], runs: [], dataset: null, activeLang: "English", loadedLangs: [], processed: false, features: false,
+      activeRun: null, auditMethod: "UMAP", colorBy: "word", audit: null,
+      trialIdx: 0, tau: 0.65, tts: true, category: "All"
+    };
+
+    function prepCanvas(id) {
+      const canvas = document.getElementById(id);
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      const w = Math.max(260, rect.width || 520);
+      const h = Math.max(180, rect.height || 230);
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      return { ctx, w, h };
+    }
+
+    function toggleSidebar() {
+      const aside = document.getElementById("sidebar");
+      aside.classList.toggle("expanded");
+      const mark = aside.querySelector(".icon-only-mark");
+      if (mark) mark.style.display = aside.classList.contains("expanded") ? "none" : "inline";
+    }
+
+    function switchTab(id) {
+      document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === id));
+      document.querySelectorAll(".tab-pane").forEach((p) => p.classList.toggle("active", p.id === "tab-" + id));
+      const searchBar = document.getElementById("overview-search-bar");
+      if (searchBar) searchBar.style.visibility = id === "overview" ? "visible" : "hidden";
+      setTimeout(() => {
+        if (id === "overview") { drawBentoBars(); drawBentoCurve(state.activeRun || state.runs[0]); }
+        if (id === "training" && state.activeRun) renderTrainingResult(state.activeRun);
+      }, 30);
+    }
+    document.querySelectorAll(".nav-btn").forEach((btn) => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
+
+    function setCategory(cat) {
+      state.category = cat;
+      document.querySelectorAll(".chip[data-cat]").forEach((c) => c.classList.toggle("active", c.dataset.cat === cat));
+      renderOverview();
+    }
+
+    function setBusy(msg) {
+      const el = document.getElementById("busy-pill");
+      el.textContent = msg || "";
+      el.classList.toggle("show", !!msg);
+    }
+    function setError(msg) {
+      const box = document.getElementById("error-box");
+      box.textContent = msg || "";
+      box.classList.toggle("show", !!msg);
+    }
+
+    async function api(url, opts = {}) {
+      const res = await fetch(url, { headers: { "Content-Type": "application/json" }, ...opts });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || data.detail || "Request failed");
+      return data;
+    }
+
+    async function refreshAll() {
+      setError(null);
+      try {
+        const [m, r] = await Promise.all([api("/api/models"), api("/api/runs")]);
+        state.models = m.models;
+        state.runs = r.runs;
+        if (!state.activeRun && r.runs.length) state.activeRun = r.runs[0];
+        renderOverview();
+      } catch (e) { setError(e.message); }
+    }
+
+    // One-Click Full 5-Stage Pipeline Runner (Just like POC!)
+    async function runFullPipeline(pathOverride) {
+      try {
+        await loadDataset(pathOverride);
+        await runPreprocess();
+        await runFeatures();
+        document.getElementById("tr-model").value = "FBCNet";
+        document.getElementById("tr-epochs").value = "10";
+        await runTraining();
+        await runAudit();
+        switchTab("overview");
+      } catch (e) { setError(e.message); }
+    }
+
+    function renderOverview() {
+      const q = (document.getElementById("global-search").value || "").toLowerCase();
+      const filteredRuns = state.runs.filter((r) => {
+        const matchQ = !q || r.model_name.toLowerCase().includes(q);
+        const mod = state.models.find((m) => m.name === r.model_name);
+        const matchCat = state.category === "All" || (mod && mod.category === state.category);
+        return matchQ && matchCat;
+      });
+
+      const best = [...state.runs].sort((a, b) => b.accuracy - a.accuracy)[0];
+      const cur = state.activeRun || best;
+
+      document.getElementById("ov-top-acc").textContent = best ? `${(best.accuracy * 100).toFixed(1)}%` : "--";
+      document.getElementById("ov-best-name").textContent = best ? best.model_name : "No runs yet";
+      document.getElementById("ov-ece").textContent = cur && cur.ece_after != null ? `${(cur.ece_after * 100).toFixed(1)}%` : "--";
+      document.getElementById("ov-f1").textContent = cur ? `Weighted F1: ${cur.f1.toFixed(3)}` : "Weighted F1: --";
+      document.getElementById("ov-gated").textContent = cur && cur.gated_accuracy != null ? `${(cur.gated_accuracy * 100).toFixed(1)}%` : "--";
+      document.getElementById("ov-abstain").textContent = cur && cur.abstention_rate != null ? `Abstained: ${(cur.abstention_rate * 100).toFixed(0)}%` : "Threshold tau = 0.65";
+      document.getElementById("ov-trials").textContent = state.dataset ? `${state.dataset.n_trials}` : "--";
+      document.getElementById("ov-ch").textContent = state.dataset ? `${state.dataset.n_channels} ch · ${state.dataset.sfreq} Hz` : "Load BIDS or Run Full Demo";
+      document.getElementById("ov-time").textContent = cur ? `${cur.model_name} · ${cur.epochs} ep · ${cur.duration_sec}s` : "Epoch Curve";
+
+      const sel = document.getElementById("tr-model");
+      const prev = sel.value || "FBCNet";
+      sel.innerHTML = state.models.map((m) => `<option value="${m.name}">${m.name} (${m.category})</option>`).join("");
+      sel.value = prev;
+
+      document.getElementById("ov-list-count").textContent = `${filteredRuns.length} saved`;
+      const listEl = document.getElementById("ov-run-list");
+      if (!filteredRuns.length) {
+        listEl.innerHTML = `<div style="padding:40px 12px;text-align:center;color:var(--muted);font-size:13px;">No saved runs. Click Run Full Demo or Load BIDS Data.</div>`;
+      } else {
+        listEl.innerHTML = filteredRuns.map((r) => `
+          <div class="run-row ${cur && cur.run_id === r.run_id ? "selected" : ""}" onclick="selectRun('${r.run_id}')">
+            <div>
+              <div style="font-size:13.5px;font-weight:700;">${r.model_name}</div>
+              <div style="font-size:11.5px;color:var(--muted);">${r.strategy.toUpperCase()} · ${r.epochs} ep · ${r.duration_sec}s</div>
+            </div>
+            <div class="row" style="gap:6px;">
+              <span class="run-tag">${(r.accuracy * 100).toFixed(1)}%</span>
+              <button class="btn btn-outline btn-sm" style="padding:4px 9px;" onclick="event.stopPropagation();deleteRun('${r.run_id}')">&times;</button>
+            </div>
+          </div>`).join("");
+      }
+
+      if (cur) {
+        document.getElementById("det-name").textContent = cur.model_name;
+        document.getElementById("det-split").textContent = `${cur.strategy.toUpperCase()} · ${(cur.accuracy * 100).toFixed(1)}%`;
+        const cmHtml = `<table class="cm"><thead><tr><th></th>${cur.classes.map((c) => `<th>${c}</th>`).join("")}</tr></thead><tbody>` +
+          cur.confusion_matrix.map((row, i) => `<tr><th style="text-align:left;">${cur.classes[i]}</th>` +
+            row.map((v, j) => `<td class="${i === j ? "diag" : ""}">${v}</td>`).join("") + `</tr>`).join("") + `</tbody></table>`;
+        document.getElementById("det-body").innerHTML = `
+          <div style="margin-bottom:10px;">${cmHtml}</div>
+          <div class="row">
+            <button class="btn btn-dark btn-sm" onclick="switchTab('latent'); runAudit();">Latent Audit</button>
+            <button class="btn btn-outline btn-sm" onclick="switchTab('simulator'); runSim();">Safety Gate</button>
+          </div>`;
+      }
+
+      const stages = [
+        { n: "01", title: "Dataset", tab: "dataset", bg: "bg-pink", done: !!state.dataset },
+        { n: "02", title: "Signal DSP", tab: "preprocessing", bg: "bg-yellow", done: state.processed },
+        { n: "03", title: "Patching", tab: "features", bg: "bg-blue", done: state.features },
+        { n: "04", title: "Models", tab: "training", bg: "bg-purple", done: state.runs.length > 0 },
+        { n: "05", title: "Latent Lab", tab: "latent", bg: "bg-mint", done: !!state.audit },
+      ];
+      document.getElementById("pipeline-row").innerHTML = stages.map((s) => `
+        <div class="card h-stage ${s.bg}" onclick="switchTab('${s.tab}')">
+          <div class="card-meta">${s.n} · ${s.done ? "DONE" : "OPEN"}</div>
+          <div style="font-size:15px;font-weight:800;">${s.title}</div>
+        </div>`).join("");
+
+      drawBentoBars();
+      drawBentoCurve(cur);
+    }
+
+    // Crisp Axis-Labeled 7-Model Bar Chart with 25% Chance Reference Line
+    function drawBentoBars() {
+      const { ctx, w, h } = prepCanvas("canvas-bento-bars");
+      const padL = 42, padR = 16, padT = 18, padB = 34;
+      const plotW = w - padL - padR, plotH = h - padT - padB;
+
+      // Gridlines & Y-Axis Ticks (0%, 25%, 50%, 75%, 100%)
+      ctx.font = "600 10.5px 'JetBrains Mono', monospace";
+      [0, 0.25, 0.5, 0.75, 1.0].forEach((tick) => {
+        const y = padT + plotH * (1 - tick);
+        ctx.strokeStyle = tick === 0.25 ? "rgba(20,20,22,0.55)" : "rgba(20,20,22,0.12)";
+        ctx.lineWidth = tick === 0.25 ? 1.5 : 1;
+        ctx.setLineDash(tick === 0.25 ? [5, 4] : []);
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = "rgba(20,20,22,0.65)";
+        ctx.textAlign = "right";
+        ctx.fillText(`${Math.round(tick * 100)}%`, padL - 7, y + 4);
+      });
+
+      // Map best accuracy per architecture across all 7 models
+      const bestByModel = {};
+      state.runs.forEach((r) => {
+        if (!(r.model_name in bestByModel) || r.accuracy > bestByModel[r.model_name]) {
+          bestByModel[r.model_name] = r.accuracy;
+        }
+      });
+
+      const slotW = plotW / ALL_ARCHS.length;
+      const barW = Math.min(34, slotW * 0.52);
+
+      ALL_ARCHS.forEach((name, i) => {
+        const cx = padL + slotW * (i + 0.5);
+        const val = bestByModel[name];
+        const shortName = name === "CSP + SVM" ? "CSP" : name === "EEGConformer" ? "Conf" : name === "EEGMamba" ? "Mamba" : name;
+
+        if (val != null) {
+          const bh = Math.max(6, val * plotH);
+          ctx.fillStyle = PALETTE[i % PALETTE.length];
+          ctx.beginPath();
+          ctx.roundRect(cx - barW / 2, padT + plotH - bh, barW, bh, [8, 8, 2, 2]);
+          ctx.fill();
+          ctx.fillStyle = "#141416";
+          ctx.textAlign = "center";
+          ctx.font = "700 10.5px 'JetBrains Mono', monospace";
+          ctx.fillText(`${(val * 100).toFixed(0)}%`, cx, padT + plotH - bh - 6);
+        } else {
+          // Subtle slot showing model is ready to benchmark
+          ctx.fillStyle = "rgba(20,20,22,0.08)";
+          ctx.beginPath();
+          ctx.roundRect(cx - barW / 2, padT + plotH - 8, barW, 8, 4);
+          ctx.fill();
+        }
+        ctx.fillStyle = "#141416";
+        ctx.textAlign = "center";
+        ctx.font = "600 10.5px 'JetBrains Mono', monospace";
+        ctx.fillText(shortName, cx, h - 10);
+      });
+    }
+
+    // Crisp Axis-Labeled Convergence Chart (Train Acc + Val Acc + Area Fill + Legend)
+    function drawBentoCurve(run) {
+      const { ctx, w, h } = prepCanvas("canvas-bento-curve");
+      const padL = 42, padR = 16, padT = 24, padB = 34;
+      const plotW = w - padL - padR, plotH = h - padT - padB;
+
+      // Gridlines & Y-Axis Ticks
+      ctx.font = "600 10.5px 'JetBrains Mono', monospace";
+      [0, 0.25, 0.5, 0.75, 1.0].forEach((tick) => {
+        const y = padT + plotH * (1 - tick);
+        ctx.strokeStyle = "rgba(20,20,22,0.12)";
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+        ctx.fillStyle = "rgba(20,20,22,0.65)";
+        ctx.textAlign = "right";
+        ctx.fillText(`${Math.round(tick * 100)}%`, padL - 7, y + 4);
+      });
+
+      const hist = run && run.history && run.history.length ? run.history : [];
+      if (!hist.length) {
+        ctx.fillStyle = "rgba(20,20,22,0.55)";
+        ctx.textAlign = "center";
+        ctx.font = "600 12px 'Plus Jakarta Sans', sans-serif";
+        ctx.fillText("Train a deep model to view epoch-by-epoch accuracy curves", padL + plotW / 2, padT + plotH / 2);
+        return;
+      }
+
+      // Legend top-left
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#2563eb"; ctx.fillRect(padL, 6, 12, 4);
+      ctx.fillStyle = "#141416"; ctx.fillText("Train Acc", padL + 16, 12);
+      ctx.fillStyle = "#db2777"; ctx.fillRect(padL + 92, 6, 12, 4);
+      ctx.fillStyle = "#141416"; ctx.fillText("Val Acc", padL + 108, 12);
+
+      const xFor = (i) => hist.length === 1 ? padL + plotW / 2 : padL + (i / (hist.length - 1)) * plotW;
+      const yFor = (v) => padT + plotH * (1 - Math.max(0, Math.min(1, v)));
+
+      const drawSeries = (key, color, fillAlpha) => {
+        // Area fill
+        ctx.fillStyle = fillAlpha;
+        ctx.beginPath();
+        hist.forEach((pt, i) => {
+          const x = xFor(i), y = yFor(pt[key]);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.lineTo(xFor(hist.length - 1), padT + plotH);
+        ctx.lineTo(xFor(0), padT + plotH);
+        ctx.closePath();
+        ctx.fill();
+
+        // Line
+        ctx.strokeStyle = color; ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        hist.forEach((pt, i) => {
+          const x = xFor(i), y = yFor(pt[key]);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+
+        // Data points
+        hist.forEach((pt, i) => {
+          ctx.fillStyle = color;
+          ctx.beginPath(); ctx.arc(xFor(i), yFor(pt[key]), 3.5, 0, Math.PI * 2); ctx.fill();
+        });
+      };
+
+      drawSeries("train_accuracy", "#2563eb", "rgba(37,99,235,0.10)");
+      drawSeries("validation_accuracy", "#db2777", "rgba(219,39,119,0.12)");
+
+      // X-axis epoch labels
+      ctx.fillStyle = "rgba(20,20,22,0.65)"; ctx.textAlign = "center";
+      ctx.fillText(`Ep 1`, xFor(0), h - 10);
+      if (hist.length > 1) ctx.fillText(`Ep ${hist.length}`, xFor(hist.length - 1), h - 10);
+    }
+
+    function selectRun(id) {
+      state.activeRun = state.runs.find((r) => r.run_id === id) || null;
+      renderOverview();
+      if (state.activeRun) renderTrainingResult(state.activeRun);
+    }
+    async function deleteRun(id) {
+      await api(`/api/runs/${id}`, { method: "DELETE" });
+      await refreshAll();
+    }
+
+    function updateLanguageSlotUI() {
+      document.getElementById("ds-active-lang").textContent = state.activeLang;
+      ["English", "Spanish", "Chinese"].forEach((lang) => {
+        const card = document.getElementById("slot-" + lang);
+        const meta = document.getElementById("slot-meta-" + lang);
+        const isLoaded = state.loadedLangs.includes(lang);
+        const isActive = state.activeLang === lang;
+        if (card) card.style.outline = isActive ? "2.5px solid #141416" : "none";
+        if (meta) meta.textContent = isActive ? (isLoaded ? "ACTIVE · LOADED" : "ACTIVE SLOT") : (isLoaded ? "LOADED" : "EMPTY");
+      });
+    }
+
+    async function selectLanguageSlot(lang) {
+      state.activeLang = lang;
+      updateLanguageSlotUI();
+      if (state.loadedLangs.includes(lang)) {
+        try {
+          const ds = await api("/api/dataset/select-language", { method: "POST", body: JSON.stringify({ language: lang }) });
+          applyDatasetSummary(ds);
+        } catch (e) { setError(e.message); }
+      }
+    }
+
+    function applyDatasetSummary(ds) {
+      state.dataset = ds;
+      if (ds.language) state.activeLang = ds.language;
+      if (ds.loaded_languages) state.loadedLangs = ds.loaded_languages;
+      updateLanguageSlotUI();
+      document.getElementById("ds-content").style.display = "flex";
+      document.getElementById("ds-trials").textContent = ds.n_trials;
+      document.getElementById("ds-classes").textContent = ds.classes.join(" · ");
+      document.getElementById("ds-ch").textContent = ds.n_channels;
+      document.getElementById("ds-sfreq").textContent = `${ds.sfreq} Hz · ${ds.n_timepoints} pts`;
+      document.getElementById("ds-dur").textContent = `${ds.total_duration_sec ?? "--"}s`;
+      document.getElementById("ds-dur-sub").textContent = `${ds.trial_duration_sec ?? "--"}s/trial · ${ds.n_recordings ?? 1} rec`;
+      document.getElementById("ds-subj").textContent = ds.n_subjects;
+      document.getElementById("ds-subj-list").textContent = ds.subjects.join(", ");
+      document.getElementById("ds-health").textContent = ds.health.status;
+      document.getElementById("ds-health-sub").textContent = `Flat: ${ds.health.flat_channels} · SD: ${ds.health.mean_std_uv} uV`;
+      const maxC = Math.max(...ds.class_counts.map((c) => c.count), 1);
+      document.getElementById("ds-class-bars").innerHTML = ds.class_counts.map((c, i) => `
+        <div class="bar-row">
+          <div class="bar-label">${c.name}</div>
+          <div class="bar-track"><div class="bar-fill" style="width:${(c.count / maxC) * 100}%;background:${PALETTE[i % PALETTE.length]}"></div></div>
+          <div class="bar-val">${c.count}</div>
+        </div>`).join("");
+      setTimeout(() => drawWaveforms(ds), 30);
+      renderOverview();
+    }
+
+    async function loadDataset(overridePath) {
+      setError(null); setBusy(`Loading ${state.activeLang} dataset...`);
+      try {
+        const p = overridePath || document.getElementById("ds-path").value;
+        const ds = await api("/api/dataset/load", { method: "POST", body: JSON.stringify({ path: p, language: state.activeLang }) });
+        applyDatasetSummary(ds);
+      } catch (e) { setError(e.message); throw e; } finally { setBusy(null); }
+    }
+
+    async function uploadZipDataset() {
+      const input = document.getElementById("ds-zip");
+      if (!input.files || !input.files.length) return setError("Choose a .zip BIDS archive first.");
+      setError(null); setBusy(`Uploading ${state.activeLang} BIDS ZIP...`);
+      try {
+        const file = input.files[0];
+        const res = await fetch(`/api/dataset/upload-zip?language=${encodeURIComponent(state.activeLang)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/zip" },
+          body: file,
+        });
+        const ds = await res.json();
+        if (!res.ok) throw new Error(ds.error || ds.detail || "ZIP upload failed");
+        applyDatasetSummary(ds);
+      } catch (e) { setError(e.message); } finally { setBusy(null); }
+    }
+
+    function drawWaveforms(ds) {
+      const { ctx, w, h } = prepCanvas("canvas-wave");
+      const chs = ds.preview_channels, bandH = h / chs.length;
+      chs.forEach((ch, idx) => {
+        const vals = ds.waveforms.map((row) => row[ch]);
+        const maxV = Math.max(...vals.map(Math.abs), 1);
+        const midY = bandH * idx + bandH / 2;
+        ctx.strokeStyle = "#e4e2d8"; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(48, midY); ctx.lineTo(w - 8, midY); ctx.stroke();
+        ctx.fillStyle = "#52525b"; ctx.font = "600 10.5px 'JetBrains Mono', monospace"; ctx.fillText(ch, 4, midY + 4);
+        ctx.strokeStyle = PALETTE[idx % PALETTE.length]; ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        vals.forEach((v, i) => {
+          const x = 48 + (i / (vals.length - 1)) * (w - 58);
+          const y = midY - (v / maxV) * (bandH * 0.36);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      });
+    }
+
+    async function runPreprocess() {
+      setError(null); setBusy("Running 9-stage DSP + FastICA...");
+      try {
+        const res = await api("/api/preprocess", {
+          method: "POST",
+          body: JSON.stringify({
+            l_freq: Number(document.getElementById("pp-low").value),
+            h_freq: Number(document.getElementById("pp-high").value),
+            notch_freq: Number(document.getElementById("pp-notch").value),
+            target_sfreq: Number(document.getElementById("pp-sfreq").value),
+            t_start: Number(document.getElementById("pp-t0").value),
+            t_end: Number(document.getElementById("pp-t1").value),
+            ica_components: Number(document.getElementById("pp-ica").value),
+            car: document.getElementById("pp-car").checked, zscore: true
+          }),
+        });
+        state.processed = true;
+        document.getElementById("pp-results").style.display = "flex";
+        document.getElementById("pp-shape").textContent = res.shape.join(" x ");
+        document.getElementById("pp-kept").textContent = res.kept_trials;
+        document.getElementById("pp-drop").textContent = `Dropped: ${res.dropped_trials}`;
+        document.getElementById("pp-out-sfreq").textContent = `${res.sfreq} Hz`;
+        document.getElementById("pp-ica-out").textContent = res.ica_components ? `${res.ica_components} ICA` : "No ICA";
+        setTimeout(() => {
+          drawMultiChannelPSD("canvas-psd-before", res.psd_before_multi, "#db2777", res.highcut);
+          drawMultiChannelPSD("canvas-psd-after", res.psd_after_multi, "#2563eb", res.highcut);
+        }, 30);
+        renderOverview();
+      } catch (e) { setError(e.message); throw e; } finally { setBusy(null); }
+    }
+
+    function drawMultiChannelPSD(canvasId, psdObj, meanColor, cutoffHz) {
+      const { ctx, w, h } = prepCanvas(canvasId);
+      const freqs = psdObj.freqs, channels = psdObj.channels, meanCurve = psdObj.mean;
+      const padL = 48, padR = 14, padT = 14, padB = 30;
+      const plotW = w - padL - padR, plotH = h - padT - padB;
+      const allVals = channels.flat();
+      const minD = Math.floor(Math.min(...allVals) / 10) * 10;
+      const maxD = Math.ceil(Math.max(...allVals) / 10) * 10;
+      const maxHz = Math.max(...freqs, 1);
+
+      const xFor = (hz) => padL + (hz / maxHz) * plotW;
+      const yFor = (db) => padT + plotH * (1 - (db - minD) / Math.max(1e-6, maxD - minD));
+
+      // Horizontal dB gridlines
+      ctx.font = "600 10px 'JetBrains Mono', monospace";
+      for (let i = 0; i <= 4; i++) {
+        const val = minD + (i / 4) * (maxD - minD);
+        const y = yFor(val);
+        ctx.strokeStyle = "rgba(20,20,22,0.10)"; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+        ctx.fillStyle = "#5c5c66"; ctx.textAlign = "right";
+        ctx.fillText(`${Math.round(val)} dB`, padL - 6, y + 3);
+      }
+
+      // Vertical Hz gridlines + ticks
+      for (let hz = 0; hz <= maxHz; hz += 20) {
+        const x = xFor(hz);
+        ctx.strokeStyle = "rgba(20,20,22,0.08)"; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + plotH); ctx.stroke();
+        ctx.fillStyle = "#5c5c66"; ctx.textAlign = "center";
+        ctx.fillText(`${hz}`, x, h - 10);
+      }
+
+      // Dashed highcut line (e.g. 100 Hz)
+      if (cutoffHz && cutoffHz <= maxHz) {
+        const cx = xFor(cutoffHz);
+        ctx.strokeStyle = "rgba(20,20,22,0.45)"; ctx.lineWidth = 1.2; ctx.setLineDash([4, 4]);
+        ctx.beginPath(); ctx.moveTo(cx, padT); ctx.lineTo(cx, padT + plotH); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Individual channel PSD curves (subtle multi-channel bundle like MNE)
+      ctx.strokeStyle = "rgba(20,20,22,0.22)"; ctx.lineWidth = 1;
+      channels.forEach((chVals) => {
+        ctx.beginPath();
+        chVals.forEach((db, i) => {
+          const x = xFor(freqs[i]), y = yFor(db);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      });
+
+      // Bold Mean PSD curve
+      ctx.strokeStyle = meanColor; ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      meanCurve.forEach((db, i) => {
+        const x = xFor(freqs[i]), y = yFor(db);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    }
+
+    async function runFeatures() {
+      setError(null); setBusy("Extracting patches & spectra...");
+      try {
+        const chSel = document.getElementById("ft-ch");
+        const chIdx = Number(chSel.value || 0);
+        const res = await api("/api/features", {
+          method: "POST",
+          body: JSON.stringify({
+            patch_len: Number(document.getElementById("ft-p").value),
+            stride: Number(document.getElementById("ft-s").value),
+            channel_index: chIdx
+          }),
+        });
+        state.features = true;
+        if (res.channel_names && chSel.options.length <= 1) {
+          chSel.innerHTML = res.channel_names.map((n, i) => `<option value="${i}">${n}</option>`).join("");
+          chSel.value = String(chIdx);
+        }
+        document.getElementById("ft-results").style.display = "flex";
+        document.getElementById("ft-patches").textContent = res.n_patches;
+        document.getElementById("ft-ms").textContent = `${res.patch_ms} ms · stride ${res.stride_ms} ms`;
+        document.getElementById("ft-dim").textContent = res.token_dim;
+        document.getElementById("ft-trials").textContent = res.n_trials;
+        document.getElementById("ft-source-note").textContent = res.used_preprocessed ? "From 9-Stage DSP Output" : "Raw Signal (Run Stage 2 first)";
+        document.getElementById("ft-spec-title").textContent = `STFT Spectrogram · ${res.channel_name} (Trial 0)`;
+        setTimeout(() => {
+          drawBandPowers(res.band_powers);
+          drawSpec(res.spectrogram);
+        }, 30);
+        renderOverview();
+      } catch (e) { setError(e.message); throw e; } finally { setBusy(null); }
+    }
+
+    function drawBandPowers(bands) {
+      const { ctx, w, h } = prepCanvas("canvas-bands");
+      const padL = 50, padR = 16, padT = 18, padB = 38;
+      const plotW = w - padL - padR, plotH = h - padT - padB;
+      const maxP = Math.max(...bands.map((b) => b.power), 1e-6);
+
+      ctx.font = "600 10px 'JetBrains Mono', monospace";
+      for (let i = 0; i <= 4; i++) {
+        const val = (i / 4) * maxP;
+        const y = padT + plotH * (1 - i / 4);
+        ctx.strokeStyle = "rgba(20,20,22,0.10)"; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+        ctx.fillStyle = "#5c5c66"; ctx.textAlign = "right";
+        ctx.fillText(val < 1 ? val.toFixed(3) : val.toFixed(1), padL - 6, y + 3);
+      }
+
+      const slotW = plotW / bands.length;
+      const barW = Math.min(44, slotW * 0.56);
+      bands.forEach((b, i) => {
+        const cx = padL + slotW * (i + 0.5);
+        const bh = Math.max(4, (b.power / maxP) * plotH);
+        ctx.fillStyle = PALETTE[i % PALETTE.length];
+        ctx.beginPath();
+        ctx.roundRect(cx - barW / 2, padT + plotH - bh, barW, bh, [8, 8, 2, 2]);
+        ctx.fill();
+        ctx.fillStyle = "#141416"; ctx.textAlign = "center";
+        ctx.font = "700 10.5px 'JetBrains Mono', monospace";
+        ctx.fillText(b.band, cx, h - 18);
+        ctx.font = "500 9px 'JetBrains Mono', monospace";
+        ctx.fillStyle = "#5c5c66";
+        ctx.fillText(b.range, cx, h - 5);
+      });
+    }
+
+    function drawSpec(spec) {
+      const { ctx, w, h } = prepCanvas("canvas-spec");
+      const mat = spec.matrix, freqs = spec.freqs, times = spec.times;
+      const padL = 44, padR = 38, padT = 12, padB = 30;
+      const plotW = w - padL - padR, plotH = h - padT - padB;
+      const rows = mat.length, cols = mat[0].length;
+      const cw = plotW / cols, ch = plotH / rows;
+
+      // Viridis-inspired editorial colormap
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const v = mat[rows - 1 - r][c];
+          const red = Math.round(v < 0.5 ? 68 - v * 40 : 48 + (v - 0.5) * 410);
+          const grn = Math.round(v < 0.5 ? 1 + v * 280 : 141 + (v - 0.5) * 190);
+          const blu = Math.round(v < 0.5 ? 84 + v * 120 : 144 - (v - 0.5) * 210);
+          ctx.fillStyle = `rgb(${Math.min(255,Math.max(0,red))},${Math.min(255,Math.max(0,grn))},${Math.min(255,Math.max(0,blu))})`;
+          ctx.fillRect(padL + c * cw, padT + r * ch, Math.ceil(cw) + 0.5, Math.ceil(ch) + 0.5);
+        }
+      }
+
+      // Y-axis Hz ticks
+      const maxHz = freqs[freqs.length - 1] || 100;
+      ctx.font = "600 10px 'JetBrains Mono', monospace";
+      ctx.fillStyle = "#5c5c66"; ctx.textAlign = "right";
+      [0, 25, 50, 75, 100].filter((f) => f <= maxHz + 1).forEach((f) => {
+        const y = padT + plotH * (1 - f / maxHz);
+        ctx.fillText(`${f}Hz`, padL - 5, y + 3);
+      });
+
+      // X-axis Time ticks
+      const maxT = times[times.length - 1] || 2.0;
+      ctx.textAlign = "center";
+      for (let i = 0; i <= 4; i++) {
+        const tVal = (i / 4) * maxT;
+        ctx.fillText(`${tVal.toFixed(1)}s`, padL + (i / 4) * plotW, h - 10);
+      }
+
+      // Colorbar on right
+      const cbX = w - padR + 10, cbW = 10;
+      for (let i = 0; i < plotH; i++) {
+        const v = 1 - i / plotH;
+        const red = Math.round(v < 0.5 ? 68 - v * 40 : 48 + (v - 0.5) * 410);
+        const grn = Math.round(v < 0.5 ? 1 + v * 280 : 141 + (v - 0.5) * 190);
+        const blu = Math.round(v < 0.5 ? 84 + v * 120 : 144 - (v - 0.5) * 210);
+        ctx.fillStyle = `rgb(${Math.min(255,Math.max(0,red))},${Math.min(255,Math.max(0,grn))},${Math.min(255,Math.max(0,blu))})`;
+        ctx.fillRect(cbX, padT + i, cbW, 1.5);
+      }
+    }
+
+    async function runTraining() {
+      setError(null);
+      const model_name = document.getElementById("tr-model").value;
+      setBusy(`Training ${model_name}...`);
+      try {
+        const run = await api("/api/train", {
+          method: "POST",
+          body: JSON.stringify({
+            model_name, strategy: document.getElementById("tr-strategy").value,
+            epochs: Number(document.getElementById("tr-epochs").value),
+            batch_size: Number(document.getElementById("tr-batch").value),
+            learning_rate: Number(document.getElementById("tr-lr").value),
+            target_sfreq: 250, l_freq: 0.5, h_freq: 40.0, use_revin: false
+          }),
+        });
+        state.activeRun = run;
+        await refreshAll();
+        renderTrainingResult(run);
+      } catch (e) { setError(e.message); throw e; } finally { setBusy(null); }
+    }
+
+    function renderTrainingResult(run) {
+      document.getElementById("tr-results").style.display = "flex";
+      document.getElementById("tr-acc").textContent = `${(run.accuracy * 100).toFixed(1)}%`;
+      document.getElementById("tr-chance").textContent = `Chance: ${((run.chance_level || (1 / Math.max(1, run.classes.length))) * 100).toFixed(1)}%`;
+      document.getElementById("tr-f1").textContent = run.f1.toFixed(3);
+      document.getElementById("tr-model-foot").textContent = `${run.model_name} · ${run.duration_sec}s`;
+      document.getElementById("tr-prec").textContent = (run.precision != null ? run.precision : run.f1).toFixed(3);
+      document.getElementById("tr-rec").textContent = (run.recall != null ? run.recall : run.accuracy).toFixed(3);
+      document.getElementById("tr-curve-title").textContent = `${run.model_name} Convergence`;
+      document.getElementById("tr-curve-meta").textContent = `Acc ${(run.accuracy * 100).toFixed(1)}% · F1 ${run.f1.toFixed(3)}`;
+      document.getElementById("tr-cm").innerHTML = `<table class="cm"><thead><tr><th></th>${run.classes.map((c) => `<th>${c}</th>`).join("")}</tr></thead><tbody>` +
+        run.confusion_matrix.map((row, i) => `<tr><th style="text-align:left;">${run.classes[i]}</th>` +
+          row.map((v, j) => `<td class="${i === j ? "diag" : ""}">${v}</td>`).join("") + `</tr>`).join("") + `</tbody></table>`;
+
+      setTimeout(() => {
+        const { ctx, w, h } = prepCanvas("canvas-history");
+        const padL = 40, padR = 16, padT = 24, padB = 30;
+        const plotW = w - padL - padR, plotH = h - padT - padB;
+        if (!run.history || !run.history.length) {
+          ctx.fillStyle = "#141416"; ctx.font = "600 12px monospace"; ctx.fillText("Classical SVM — no epoch history", 60, h / 2);
+          return;
+        }
+        const series = [
+          { key: "train_loss", col: "#db2777", label: "Train Loss" },
+          { key: "validation_loss", col: "#141416", label: "Val Loss" },
+          { key: "validation_accuracy", col: "#2563eb", label: "Val Acc" },
+        ];
+        const maxY = Math.max(...series.flatMap((s) => run.history.map((r) => r[s.key])), 1.0);
+        series.forEach((s, si) => {
+          ctx.strokeStyle = s.col; ctx.lineWidth = 2.4; ctx.beginPath();
+          run.history.forEach((r, i) => {
+            const x = padL + (i / Math.max(1, run.history.length - 1)) * plotW;
+            const y = padT + plotH * (1 - r[s.key] / maxY);
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          });
+          ctx.stroke();
+          ctx.fillStyle = s.col; ctx.font = "700 10.5px 'JetBrains Mono', monospace";
+          ctx.fillText(s.label, padL + si * 105, 12);
+        });
+      }, 30);
+    }
+
+    function setAuditMethod(m) {
+      state.auditMethod = m;
+      ["UMAP", "t-SNE", "PCA"].forEach((k) => {
+        document.getElementById("btn-m-" + k).className = k === m ? "btn btn-dark btn-sm" : "btn btn-outline btn-sm";
+      });
+    }
+    function setColorBy(c) { state.colorBy = c; if (state.audit) drawScatter(state.audit); }
+
+    async function runAudit() {
+      if (!state.activeRun) return setError("Train a model first.");
+      setError(null); setBusy(`Projecting ${state.auditMethod}...`);
+      try {
+        const res = await api("/api/audit", {
+          method: "POST", body: JSON.stringify({ run_id: state.activeRun.run_id, method: state.auditMethod }),
+        });
+        state.audit = res;
+        document.getElementById("latent-results").style.display = "flex";
+        document.getElementById("lat-word").textContent = res.word_silhouette != null ? res.word_silhouette.toFixed(3) : "N/A";
+        document.getElementById("lat-subj").textContent = res.subject_silhouette != null ? res.subject_silhouette.toFixed(3) : "N/A";
+        document.getElementById("lat-ratio").textContent = res.distance_ratio != null ? res.distance_ratio.toFixed(3) : "N/A";
+        document.getElementById("lat-title").textContent = `${res.method} · ${state.activeRun.model_name}`;
+        setTimeout(() => {
+          drawScatter(res);
+          const attnWrap = document.getElementById("lat-attn-wrap");
+          if (res.attention_matrix && res.attention_matrix.length) {
+            attnWrap.style.display = "flex";
+            drawAttentionHeatmap(res.attention_matrix);
+          } else {
+            attnWrap.style.display = "none";
+          }
+        }, 30);
+        const maxS = Math.max(...res.saliency.map((s) => s.score), 0.001);
+        document.getElementById("lat-saliency").innerHTML = res.saliency.map((s, i) => `
+          <div class="bar-row">
+            <div class="bar-label">${s.channel}</div>
+            <div class="bar-track"><div class="bar-fill" style="width:${(s.score / maxS) * 100}%;background:${PALETTE[i % PALETTE.length]}"></div></div>
+            <div class="bar-val">${(s.score * 100).toFixed(1)}%</div>
+          </div>`).join("") || `<div style="color:var(--muted);font-size:13px;">Available for PyTorch models.</div>`;
+        renderOverview();
+      } catch (e) { setError(e.message); } finally { setBusy(null); }
+    }
+
+    function drawScatter(res) {
+      const { ctx, w, h } = prepCanvas("canvas-scatter");
+      const padL = 40, padR = 16, padT = 12, padB = 30;
+      const plotW = w - padL - padR, plotH = h - padT - padB;
+      const xs = res.points.map((p) => p.x), ys = res.points.map((p) => p.y);
+      const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+
+      // Gridlines + Axis Labels
+      ctx.strokeStyle = "rgba(20,20,22,0.08)"; ctx.lineWidth = 1;
+      for (let i = 0; i <= 4; i++) {
+        const y = padT + (i / 4) * plotH;
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+        const x = padL + (i / 4) * plotW;
+        ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + plotH); ctx.stroke();
+      }
+      ctx.fillStyle = "#5c5c66"; ctx.font = "600 10px 'JetBrains Mono', monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(`${res.method}-1`, padL + plotW / 2, h - 8);
+      ctx.textAlign = "right";
+      ctx.fillText(`${res.method}-2`, padL - 6, padT + 10);
+
+      const keys = [...new Set(res.points.map((p) => state.colorBy === "word" ? p.word : p.subject))];
+      document.getElementById("lat-legend").innerHTML = keys.map((k, i) => `<span style="color:${PALETTE[i % PALETTE.length]};font-weight:700;">${k}</span>`).join(" · ");
+      res.points.forEach((p) => {
+        const ci = keys.indexOf(state.colorBy === "word" ? p.word : p.subject);
+        const x = padL + ((p.x - minX) / Math.max(1e-6, maxX - minX)) * plotW;
+        const y = padT + plotH - ((p.y - minY) / Math.max(1e-6, maxY - minY)) * plotH;
+        ctx.fillStyle = PALETTE[ci % PALETTE.length];
+        ctx.beginPath(); ctx.arc(x, y, 5.5, 0, Math.PI * 2); ctx.fill();
+      });
+    }
+
+    function drawAttentionHeatmap(mat) {
+      const { ctx, w, h } = prepCanvas("canvas-attn");
+      const padL = 40, padR = 16, padT = 10, padB = 26;
+      const size = Math.min(w - padL - padR, h - padT - padB);
+      const startX = (w - size) / 2;
+      const n = mat.length, cell = size / n;
+      for (let r = 0; r < n; r++) {
+        for (let c = 0; c < n; c++) {
+          const v = mat[r][c];
+          const red = Math.round(20 + v * 235);
+          const grn = Math.round(12 + Math.pow(v, 1.4) * 185);
+          const blu = Math.round(55 + (1 - Math.abs(v - 0.5) * 2) * 140);
+          ctx.fillStyle = `rgb(${red},${grn},${blu})`;
+          ctx.fillRect(startX + c * cell, padT + r * cell, Math.ceil(cell) + 0.5, Math.ceil(cell) + 0.5);
+        }
+      }
+      ctx.fillStyle = "#5c5c66"; ctx.font = "600 10px 'JetBrains Mono', monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("Key Patch Index", startX + size / 2, h - 6);
+    }
+
+    function toggleTTS() { state.tts = !state.tts; document.getElementById("btn-tts").textContent = state.tts ? "Voice ON" : "Voice OFF"; }
+    function onTauChange(v) { state.tau = Number(v); document.getElementById("sim-tau-val").textContent = state.tau.toFixed(2); if (state.activeRun) runSim(); }
+    function nextTrial() { state.trialIdx += 1; runSim(); }
+
+    async function runSim() {
+      if (!state.activeRun) return setError("Train a deep model first.");
+      setError(null);
+      try {
+        const sim = await api("/api/simulate", {
+          method: "POST", body: JSON.stringify({ run_id: state.activeRun.run_id, trial_index: state.trialIdx, tau: state.tau }),
+        });
+        document.getElementById("sim-results").style.display = "grid";
+        document.getElementById("sim-card").className = "card h-chart " + (sim.accepted ? "bg-mint" : "bg-yellow");
+        document.getElementById("sim-trial-meta").textContent = `Trial #${sim.trial_index + 1} / ${sim.total_trials}`;
+        document.getElementById("sim-output").textContent = sim.output_text;
+        document.getElementById("sim-conf").textContent = `Confidence ${(sim.confidence * 100).toFixed(1)}% · Ground Truth: ${sim.true_word}`;
+        document.getElementById("sim-badge").textContent = sim.accepted ? "SPEECH EMITTED" : "ABSTAINED BELOW TAU";
+        document.getElementById("sim-probs").innerHTML = sim.probabilities.map((p, i) => `
+          <div class="bar-row">
+            <div class="bar-label">${p.word}</div>
+            <div class="bar-track"><div class="bar-fill" style="width:${p.prob * 100}%;background:${p.prob >= sim.tau ? PALETTE[i % PALETTE.length] : "#a1a1aa"}"></div></div>
+            <div class="bar-val">${(p.prob * 100).toFixed(1)}%</div>
+          </div>`).join("");
+        if (state.tts && sim.accepted && "speechSynthesis" in window) {
+          window.speechSynthesis.cancel();
+          window.speechSynthesis.speak(new SpeechSynthesisUtterance(sim.predicted_word));
+        }
+      } catch (e) { setError(e.message); }
+    }
+
+    window.addEventListener("resize", () => {
+      drawBentoBars();
+      drawBentoCurve(state.activeRun || state.runs[0]);
+    });
+
+    refreshAll();
+  </script>
+</body>
+
+</html>
