@@ -90,3 +90,9 @@ $RECYCLE.BIN/
 *.tmp
 temp/
 tmp/
+
+# Node.js & POC 2.0 Runtime Data
+node_modules/
+*/node_modules/
+POC_2.0/server/data/
+
