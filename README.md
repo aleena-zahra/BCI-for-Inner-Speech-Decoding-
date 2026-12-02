@@ -116,3 +116,12 @@ In addition to the core Streamlit app (`voice-ui`), `POC_2.0/` provides a decoup
    ```
 3. Open the dashboard at **http://localhost:5000** (and FastAPI Swagger docs at **http://127.0.0.1:8000/docs**).
 
+### Cloud Deployment (Free Public HTTPS URL — No Localhost Needed)
+
+Because PyTorch + MNE require >1 GB RAM (beyond Vercel's 250 MB serverless limit), the repository includes a root `Dockerfile` configured for **Hugging Face Spaces (Free 16 GB RAM Docker Space)** or any Docker host:
+
+1. Create a free Space at [huggingface.co/new-space](https://huggingface.co/new-space) and select **Docker (Blank)** as the SDK.
+2. Push or mirror this repository to your Space (or link it via GitHub Actions) — Hugging Face automatically builds `Dockerfile` and serves **POC 2.0** live on port `7860` with a public HTTPS URL.
+3. *(Optional)* Set `MONGODB_URI` in Space Secrets to persist experiment runs in MongoDB Atlas.
+
+
