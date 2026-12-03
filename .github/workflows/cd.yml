@@ -1,0 +1,36 @@
+name: CD — Docker Build, Smoke Test & Deployment
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  docker-cd:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build POC 2.0 production Docker image
+        run: docker build -t voice-poc2:latest .
+
+      - name: Smoke test containerized FastAPI + Node.js stack
+        run: |
+          docker run -d --name voice-smoke -p 7860:7860 voice-poc2:latest
+          trap 'docker rm -f voice-smoke || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:7860/api/health; then
+              echo ""
+              break
+            fi
+            echo "Waiting for container startup ($i/30)..."
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:7860/api/health
+          echo ""
+          curl -fsS http://127.0.0.1:7860/api/models
+
+      - name: Trigger Render live deployment hook (if configured)
+        if: ${{ secrets.RENDER_DEPLOY_HOOK_URL != '' }}
+        run: curl -fsSL "${{ secrets.RENDER_DEPLOY_HOOK_URL }}"

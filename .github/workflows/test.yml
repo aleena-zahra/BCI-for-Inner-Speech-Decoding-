@@ -26,12 +26,15 @@ jobs:
           pip install -e ".[ui,deep-learning,dev]"
           pip install -r POC_2.0/requirements.txt
 
-      - name: Run pytest suite (data, DSP, all 6 deep models, latent, UI)
+      - name: Run pytest suite (data, DSP, all 6 deep models, latent, POC 2.0 API, UI)
         run: pytest -v
 
       - name: Verify POC 2.0 FastAPI service imports cleanly
         run: |
           python -c "import sys; sys.path.insert(0, 'POC_2.0/ml_service'); import main; print('FastAPI app ready:', main.app.title)"
+
+      - name: Verify POC 2.0 Node.js gateway syntax
+        run: node --check POC_2.0/server/standalone_server.mjs
 
       - name: Build installable Python wheel
         run: |
