@@ -1,5 +1,5 @@
-# Multi-Runtime Container for V.O.I.C.E. POC 2.0 (Hugging Face Spaces / Render / Docker)
-# Runs FastAPI (PyTorch + MNE) on :8000 and Node.js Gateway + Web Dashboard on :7860
+# Multi-Runtime Container for V.O.I.C.E. POC 2.0 (Render / Docker)
+# Runs FastAPI (PyTorch + MNE) on :8000 and Node.js Gateway + Web Dashboard on $PORT
 
 FROM python:3.11-slim
 

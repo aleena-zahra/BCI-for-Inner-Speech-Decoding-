@@ -77,6 +77,8 @@ continuous MNE Raw/events processing and library examples.
 
 ## POC 2.0 — Full-Stack NeuroTech Dashboard (`POC_2.0/`)
 
+**Live Deployment (Render):** https://v-o-i-c-e.onrender.com/
+
 In addition to the core Streamlit app (`voice-ui`), `POC_2.0/` provides a decoupled **full-stack web workbench** built directly on top of `src/voice` (without modifying the original `POC/`):
 
 - **Frontend UI (`POC_2.0/server/public/index.html` + React/TypeScript/Tailwind source in `POC_2.0/client/`):** Editorial multi-stage dashboard with collapsible icon-rail sidebar, interactive HiDPI Canvas visualizations, and browser Web Speech API (TTS) output.
@@ -116,12 +118,12 @@ In addition to the core Streamlit app (`voice-ui`), `POC_2.0/` provides a decoup
    ```
 3. Open the dashboard at **http://localhost:5000** (and FastAPI Swagger docs at **http://127.0.0.1:8000/docs**).
 
-### Cloud Deployment (Free Public HTTPS URL — No Localhost Needed)
+### Cloud Deployment (Render — Live Public URL)
 
-Because PyTorch + MNE require >1 GB RAM (beyond Vercel's 250 MB serverless limit), the repository includes a root `Dockerfile` configured for **Hugging Face Spaces (Free 16 GB RAM Docker Space)** or any Docker host:
+POC 2.0 is deployed live on **Render** using the root `Dockerfile`:
 
-1. Create a free Space at [huggingface.co/new-space](https://huggingface.co/new-space) and select **Docker (Blank)** as the SDK.
-2. Push or mirror this repository to your Space (or link it via GitHub Actions) — Hugging Face automatically builds `Dockerfile` and serves **POC 2.0** live on port `7860` with a public HTTPS URL.
-3. *(Optional)* Set `MONGODB_URI` in Space Secrets to persist experiment runs in MongoDB Atlas.
+- **Live URL:** https://v-o-i-c-e.onrender.com/
+- **How it deploys:** Connect this repository as a **Web Service** on [render.com](https://render.com) with the Docker runtime — Render automatically builds `Dockerfile`, runs FastAPI + Node.js in one container, and redeploys automatically on every push to `main`.
+- *(Optional)* Set `MONGODB_URI` in Render Environment Variables to persist experiment runs in MongoDB Atlas.
 
 
