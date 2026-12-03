@@ -5,7 +5,15 @@ set -e
 cd /app/POC_2.0/ml_service
 uvicorn main:app --host 127.0.0.1 --port 8000 &
 
-# Wait briefly for ML service startup, then launch Node.js Gateway & Web Dashboard on $PORT (7860)
-sleep 2
+# Wait for FastAPI + PyTorch/MNE to finish booting (up to 30s) before binding $PORT
+for i in $(seq 1 30); do
+  if curl -fsS http://127.0.0.1:8000/ml/health >/dev/null 2>&1; then
+    echo "[V.O.I.C.E.] FastAPI ML service ready after ${i}s"
+    break
+  fi
+  sleep 1
+done
+
+# Launch Node.js Gateway & Web Dashboard on $PORT (7860 or Render $PORT)
 cd /app/POC_2.0/server
 exec node standalone_server.mjs

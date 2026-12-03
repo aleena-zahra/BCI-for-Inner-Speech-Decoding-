@@ -79,16 +79,30 @@ function sendJson(res, status, data) {
   res.end(JSON.stringify(data));
 }
 
-async function proxyML(endpoint, options = {}) {
-  const res = await fetch(`${ML_SERVICE_URL}${endpoint}`, {
-    headers: { "Content-Type": "application/json" },
-    ...options,
-  });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.detail || `ML service error (${res.status})`);
+async function proxyML(endpoint, options = {}, maxRetries = 12) {
+  let lastErr;
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    try {
+      const res = await fetch(`${ML_SERVICE_URL}${endpoint}`, {
+        headers: { "Content-Type": "application/json" },
+        ...options,
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.detail || `ML service error (${res.status})`);
+      }
+      return data;
+    } catch (err) {
+      lastErr = err;
+      const isConnErr = err.cause?.code === "ECONNREFUSED" || /fetch failed|ECONNREFUSED/i.test(err.message);
+      if (isConnErr && attempt < maxRetries) {
+        await new Promise((r) => setTimeout(r, 1500));
+        continue;
+      }
+      throw err;
+    }
   }
-  return data;
+  throw lastErr;
 }
 
 const server = http.createServer(async (req, res) => {

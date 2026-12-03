@@ -102,9 +102,9 @@ In addition to the core Streamlit app (`voice-ui`), `POC_2.0/` provides a decoup
    python -m pip install -e ".[ui,deep-learning,dev]"
    python -m pip install -r POC_2.0/requirements.txt
    ```
-2. Launch both services (one-click script on Windows):
+2. Launch both services with one command (works on Windows, macOS, and Linux):
    ```powershell
-   .\POC_2.0\start_dashboard.ps1
+   python POC_2.0/run.py
    ```
    Or start manually in two terminals:
    ```powershell
