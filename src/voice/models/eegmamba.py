@@ -115,7 +115,12 @@ class EEGMamba(BaseEEGModel):
         self.d_model = int(d_model)
         self.feature_dim = self.d_model
         if patch_len is None:
-            self.patch_len = 64 if n_timepoints >= 256 else max(16, n_timepoints // 4)
+            if n_timepoints >= 384:
+                self.patch_len = 128
+            elif n_timepoints >= 256:
+                self.patch_len = 64
+            else:
+                self.patch_len = max(16, n_timepoints // 4)
         else:
             self.patch_len = max(8, min(int(patch_len), n_timepoints))
 

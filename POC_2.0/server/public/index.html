@@ -677,6 +677,107 @@
       color: #ffffff;
     }
 
+    /* Interactive Hover + Click Glossary Info Badges & Popover */
+    .info-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 17px;
+      height: 17px;
+      margin-left: 6px;
+      border-radius: 999px;
+      border: 1px solid rgba(20, 20, 22, 0.25);
+      background: rgba(255, 255, 255, 0.72);
+      color: var(--ink);
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 800;
+      font-style: normal;
+      line-height: 1;
+      cursor: help;
+      vertical-align: middle;
+      transition: background 0.15s ease, color 0.15s ease, transform 0.15s ease;
+      flex-shrink: 0;
+    }
+
+    .info-badge:hover,
+    .info-badge.pinned {
+      background: var(--ink);
+      color: #f7f6f0;
+      border-color: var(--ink);
+      transform: scale(1.08);
+    }
+
+    #voice-info-popover {
+      position: fixed;
+      z-index: 9999;
+      width: min(340px, calc(100vw - 24px));
+      padding: 14px 16px;
+      border-radius: 14px;
+      background: #141416;
+      color: #f7f6f0;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(4px);
+      transition: opacity 0.14s ease, transform 0.14s ease;
+    }
+
+    #voice-info-popover.show {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0);
+    }
+
+    .pop-cat {
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #f2dc7e;
+      margin-bottom: 4px;
+    }
+
+    .pop-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: #ffffff;
+      margin-bottom: 6px;
+    }
+
+    .pop-body {
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: rgba(247, 246, 240, 0.9);
+    }
+
+    .pop-tip {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+      font-size: 11.5px;
+      line-height: 1.45;
+      color: #b7d7f7;
+    }
+
+    .pop-foot {
+      margin-top: 8px;
+      font-family: var(--mono);
+      font-size: 10px;
+      color: rgba(247, 246, 240, 0.48);
+    }
+
+    .scroll-body {
+      padding-bottom: 10px;
+    }
+
+    .topbar {
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
     @media (max-width: 1080px) {
 
       .grid-4,
@@ -867,8 +968,13 @@
               <span class="card-title" id="det-name">Run Inspector</span>
               <span class="pill-dark" id="det-split">--</span>
             </div>
-            <div class="scroll-body" id="det-body" style="font-size:13px;">
-              Click <strong>Run Full Demo</strong> above or load your BIDS dataset to run all stages automatically.
+            <div class="scroll-body" id="det-body" style="font-size:13px; line-height:1.55;">
+              <div style="font-weight:700; margin-bottom:8px;">How to use V.O.I.C.E. (5-Stage Pipeline):</div>
+              <div style="margin-bottom:6px;"><strong>1. Dataset:</strong> Load a BIDS EEG folder/ZIP or click <strong>Run Full Demo</strong> above.</div>
+              <div style="margin-bottom:6px;"><strong>2. Signal DSP:</strong> Clean raw microvolt brainwaves (FIR bandpass, notch, CAR, FastICA, Z-score).</div>
+              <div style="margin-bottom:6px;"><strong>3. Patching &amp; Spectra:</strong> Slice trials into temporal tokens and inspect Welch &amp; STFT Gamma power.</div>
+              <div style="margin-bottom:6px;"><strong>4. SOTA Models:</strong> Train &amp; compare all 7 architectures via <code>BaseEEGModel</code>.</div>
+              <div><strong>5. Latent Lab &amp; Safety Gate:</strong> Audit UMAP/Silhouette clusters, channel saliency, and calibrated abstention. Hover or click any <strong>i</strong> icon on any page for instant definitions.</div>
             </div>
           </div>
         </div>
@@ -1345,10 +1451,23 @@
       renderOverview();
     }
 
+    let _busyTimer = null;
+    let _busyStart = 0;
     function setBusy(msg) {
       const el = document.getElementById("busy-pill");
-      el.textContent = msg || "";
-      el.classList.toggle("show", !!msg);
+      if (_busyTimer) { clearInterval(_busyTimer); _busyTimer = null; }
+      if (!msg) {
+        el.textContent = "";
+        el.classList.remove("show");
+        return;
+      }
+      _busyStart = Date.now();
+      el.textContent = msg;
+      el.classList.add("show");
+      _busyTimer = setInterval(() => {
+        const secs = Math.floor((Date.now() - _busyStart) / 1000);
+        el.textContent = `${msg} (${secs}s)`;
+      }, 1000);
     }
     function setError(msg) {
       const box = document.getElementById("error-box");
@@ -2108,6 +2227,502 @@
       drawBentoCurve(state.activeRun || state.runs[0]);
     });
 
+    // ==================== INTERACTIVE HOVER & CLICK GLOSSARY SYSTEM ====================
+    const GLOSSARY = {
+      // Overview
+      "V.O.I.C.E. Overview": {
+        cat: "DASHBOARD OVERVIEW",
+        title: "V.O.I.C.E. Command Center",
+        body: "Central summary of your inner-speech EEG pipeline. It compares all 7 decoding models against random chance, tracks calibration safety, and lets you inspect any saved experiment run.",
+        tip: "How to use: Click 'Run Full Demo' for an instant end-to-end walkthrough, or load your BIDS EEG dataset in Stage 1. Hover or click any (i) badge on any page for definitions."
+      },
+      "Top Accuracy": {
+        cat: "EVALUATION METRIC",
+        title: "Top Decoding Accuracy",
+        body: "Highest held-out test accuracy achieved across all saved model runs on the active dataset.",
+        tip: "How to read: Must exceed random chance (25% for 4 words, 12.5% for 8 words) to prove genuine inner-speech decoding above noise."
+      },
+      "Calibrated ECE": {
+        cat: "CLINICAL SAFETY",
+        title: "Expected Calibration Error (ECE)",
+        body: "Measures how closely a model's predicted confidence matches its true accuracy after post-hoc Temperature Scaling (SafetyCalibrator).",
+        tip: "How to read: Lower is better (0.000 is perfect). Low ECE means when the model says 80% confident, it is actually right ~80% of the time."
+      },
+      "Gated Accuracy": {
+        cat: "CLINICAL SAFETY",
+        title: "Safety-Gated Accuracy (tau = 0.65)",
+        body: "Accuracy calculated only on predictions whose calibrated confidence exceeds the safety threshold tau. Ambiguous trials are safely abstained as [UNCLEAR].",
+        tip: "How to read: Higher gated accuracy shows the safety gate successfully filters out noisy/uncertain brainwave trials."
+      },
+      "Active Dataset": {
+        cat: "DATA STATUS",
+        title: "Active EEG Corpus",
+        body: "Shows the currently loaded BIDS inner-speech dataset (trial count, electrode channels, and sampling rate).",
+        tip: "How to read: Supports 64/72-channel English (ds004196), 128-channel Spanish (ds003626), Chinese corpora, or built-in Demo trials."
+      },
+      "Model Accuracy vs. Chance (25%)": {
+        cat: "BENCHMARK CHART",
+        title: "7-Model Comparative Benchmark",
+        body: "Bar chart comparing the best test accuracy of all 7 registered architectures (CSP+SVM, EEGNet, EEGConformer, FBCNet, DiffE, LaBraM, EEGMamba) against the dashed random-chance baseline.",
+        tip: "How to read: Bars rising clearly above the dashed chance line indicate successful imagined-speech classification."
+      },
+      "Training & Validation Accuracy": {
+        cat: "CONVERGENCE CHART",
+        title: "Epoch Convergence Curve",
+        body: "Tracks training loss, validation loss, and validation accuracy across epochs for the currently selected run.",
+        tip: "How to read: Smoothly falling loss with rising validation accuracy indicates healthy learning without severe overfitting."
+      },
+      "Saved Experiment Runs": {
+        cat: "EXPERIMENT LOG",
+        title: "Persistent Run Leaderboard",
+        body: "History of all trained models saved to the Node.js/MongoDB backend store. Click any row to load its metrics and confusion matrix into the Run Inspector.",
+        tip: "How to use: Compare different architectures or hyperparameters side-by-side; delete old runs anytime."
+      },
+      "Run Inspector": {
+        cat: "DIAGNOSTIC PANEL",
+        title: "Run Inspector & Quick Guide",
+        body: "Displays full breakdown (accuracy, weighted F1, precision, recall, ECE, and confusion summary) for whichever saved run you click.",
+        tip: "How to use: Click any saved run on the left, or follow the 5-stage guide when starting fresh."
+      },
+
+      // Stage 1: Dataset
+      "1. Dataset": {
+        cat: "STAGE 1 — INGESTION",
+        title: "BIDS EEG Dataset Ingestion",
+        body: "Loads Brain Imaging Data Structure (BIDS) recordings (.bdf, .set, .fif, .vhdr) with aligned events.tsv word labels into English, Spanish, or Chinese corpus slots.",
+        tip: "How to use: On localhost, paste a local BIDS folder path for instant loading; or upload a BIDS .zip archive."
+      },
+      "Trials": {
+        cat: "DATASET STAT",
+        title: "Total Imagined-Speech Trials",
+        body: "Number of labeled inner-speech epochs extracted from the continuous EEG recording.",
+        tip: "How to read: More trials per word class improve deep learning generalization and reduce variance."
+      },
+      "Channels": {
+        cat: "DATASET STAT",
+        title: "Scalp EEG Electrodes",
+        body: "Number of recording sensors across the scalp (e.g., 64/72 ch BioSemi for English ds004196, 128 ch for Spanish ds003626). All models adapt dynamically.",
+        tip: "How to read: Higher channel density captures finer spatial motor/Broca/Wernicke cortex patterns."
+      },
+      "Duration": {
+        cat: "DATASET STAT",
+        title: "Trial Window Length",
+        body: "Duration (in seconds and samples) of each epoched inner-speech trial before DSP windowing.",
+        tip: "How to read: Typical inner-speech trials span 2.0–4.5s, later trimmed to the core 1.5–3.5s imagination window."
+      },
+      "Subjects": {
+        cat: "DATASET STAT",
+        title: "Unique Human Participants",
+        body: "Count of distinct human subjects in the loaded corpus. Multi-subject corpora unlock Leave-One-Subject-Out (LOSO) cross-validation.",
+        tip: "How to read: Single-subject datasets use Trial Holdout; multi-subject datasets test cross-subject generalization."
+      },
+      "Signal Health": {
+        cat: "QUALITY AUDIT",
+        title: "Raw EEG Signal Health",
+        body: "Automated check for NaN/Inf values, dead/flatline electrodes, and microvolt range sanity before preprocessing.",
+        tip: "How to read: 'Clean' confirms zero corrupted samples or dead channels."
+      },
+      "Multi-Channel EEG (Trial 0)": {
+        cat: "TIME-DOMAIN PLOT",
+        title: "Raw Multi-Channel EEG Waveforms",
+        body: "DC-centered microvolt voltage traces over time across representative scalp electrodes for the first trial.",
+        tip: "How to read: Large slow drifts or sharp spikes indicate ocular (EOG) or line noise that Stage 2 DSP will remove."
+      },
+      "Class Balance": {
+        cat: "DISTRIBUTION PLOT",
+        title: "Word Class Balance",
+        body: "Trial counts per imagined word class (e.g., four, six, ten, three, child, daughter, father, wife).",
+        tip: "How to read: Balanced bars ensure the classifier cannot cheat by always predicting a majority word."
+      },
+
+      // Stage 2: Signal DSP
+      "2. Signal DSP": {
+        cat: "STAGE 2 — PREPROCESSING",
+        title: "9-Stage Neurophysiological DSP Pipeline",
+        body: "Literature-standardized MNE-Python cleaning: zero-phase FIR bandpass, 50/60 Hz notch, 250 Hz resampling, Common Average Referencing (CAR), FastICA artifact removal, IoI cropping, and Z-score normalization.",
+        tip: "Why it matters: Raw scalp EEG has microvolt SNR heavily drowned by eye blinks (EOG), muscle (EMG), and power-line hum."
+      },
+      "Low Hz": {
+        cat: "DSP PARAMETER",
+        title: "High-Pass Cutoff (FIR)",
+        body: "Lower frequency boundary (default 0.5 Hz) of the zero-phase FIR bandpass filter.",
+        tip: "Why 0.5 Hz: Removes slow DC electrode drift and sweat artifacts while preserving Delta–Gamma speech rhythms."
+      },
+      "High Hz": {
+        cat: "DSP PARAMETER",
+        title: "Low-Pass Cutoff (FIR)",
+        body: "Upper frequency boundary (default 100 Hz) of the zero-phase FIR bandpass filter.",
+        tip: "Why 100 Hz: Preserves High-Gamma (30–100 Hz) neural oscillations linked to covert speech articulation."
+      },
+      "Notch Hz": {
+        cat: "DSP PARAMETER",
+        title: "Power-Line Notch Filter",
+        body: "Narrow band-stop filter removing AC mains interference (50 Hz in Europe/Pakistan/Asia; 60 Hz in North America).",
+        tip: "How to read: Eliminates the sharp 50 Hz spike visible in the Before-DSP Power Spectral Density plot."
+      },
+      "Target Hz": {
+        cat: "DSP PARAMETER",
+        title: "Temporal Resampling Rate",
+        body: "Downsamples raw EEG (e.g., 512/1024 Hz) to a uniform 250 Hz (Nyquist = 125 Hz).",
+        tip: "Why 250 Hz: Cuts memory and training time in half while retaining full 0.5–100 Hz spectral fidelity."
+      },
+      "t_start (s)": {
+        cat: "DSP PARAMETER",
+        title: "Interval-of-Interest Start",
+        body: "Start time (default 1.5s post-cue) of the active inner-speech imagination window.",
+        tip: "Why 1.5s: Skips visual cue onset (P300 evoked response) so models decode speech intent rather than visual flash."
+      },
+      "t_end (s)": {
+        cat: "DSP PARAMETER",
+        title: "Interval-of-Interest End",
+        body: "End time (default 3.5s post-cue) of the imagination window, yielding a clean 2.0s (500-sample) epoch.",
+        tip: "How to read: Keeps the trial aligned strictly to the covert speech rehearsal phase."
+      },
+      "ICA Comp.": {
+        cat: "ARTIFACT REJECTION",
+        title: "FastICA Components",
+        body: "Independent Component Analysis decomposes multi-channel EEG into statistically independent sources to isolate and suppress eye-blink (EOG) and jaw-muscle (EMG) artifacts.",
+        tip: "How to use: Set 15 for thorough artifact removal on real 64/72-ch EEG, or 0 for fast bypass on synthetic demo data."
+      },
+      "Clean Tensor": {
+        cat: "OUTPUT TENSOR",
+        title: "Preprocessed 3D EEG Tensor",
+        body: "Exact shape [Trials x Channels x Timepoints] ready for spectral patching and PyTorch deep models.",
+        tip: "How to read: Standardized to zero mean and unit variance per channel via Z-score normalization."
+      },
+      "Retained Trials": {
+        cat: "QUALITY METRIC",
+        title: "Retained vs. Dropped Trials",
+        body: "Number of clean trials kept after amplitude/artifact quality checks.",
+        tip: "How to read: High retention (>90%) confirms clean signal acquisition without excessive movement corruption."
+      },
+      "Output Rate": {
+        cat: "SIGNAL SPEC",
+        title: "Standardized Sampling Frequency",
+        body: "Final uniform sampling rate (250 Hz) ensuring identical temporal resolution across 64-ch and 128-ch datasets.",
+        tip: "How to read: Preserves Gamma up to 100 Hz while rejecting P300 visual onset."
+      },
+      "Artifact Cleaning": {
+        cat: "DSP SUMMARY",
+        title: "Active Cleaning Stages",
+        body: "Confirms Common Average Referencing (CAR), FastICA decomposition, and per-channel Z-score scaling applied.",
+        tip: "Why CAR: Subtracts the global mean across all electrodes at each millisecond to cancel common environmental noise."
+      },
+      "Power Spectral Density (Before Preprocessing)": {
+        cat: "FREQUENCY PLOT",
+        title: "Raw PSD (Before DSP)",
+        body: "Mean Power Spectral Density (dB/Hz vs. Frequency) across channels before filtering, showing raw low-frequency drift and 50/60 Hz mains hum.",
+        tip: "How to read: Compare directly with the right-hand plot to verify noise suppression."
+      },
+      "Power Spectral Density (After Preprocessing & CAR)": {
+        cat: "FREQUENCY PLOT",
+        title: "Cleaned PSD (After DSP & CAR)",
+        body: "Power Spectral Density after FIR bandpass, 50 Hz notch, CAR, FastICA, and Z-score normalization.",
+        tip: "How to read: A clean dip at 50 Hz and smooth 1/f roll-off across 0.5–100 Hz confirm successful denoising."
+      },
+
+      // Stage 3: Patching & Spectra
+      "3. Patching & Spectra": {
+        cat: "STAGE 3 — FEATURES",
+        title: "Temporal Patching & Time-Frequency Spectra",
+        body: "Slices preprocessed EEG trials into overlapping temporal tokens (for Transformers/Mamba) and computes Welch band power plus STFT Gamma spectrograms.",
+        tip: "Why it matters: Converts raw time-series into structured sequence tokens and reveals which frequency bands carry speech energy."
+      },
+      "Patch P": {
+        cat: "TOKENIZATION",
+        title: "Temporal Patch Length (P)",
+        body: "Number of consecutive time samples per token (default P=25 samples = 100 ms at 250 Hz).",
+        tip: "How to tune: Smaller P captures rapid phoneme transitions; larger P captures broader syllable rhythm."
+      },
+      "Stride S": {
+        cat: "TOKENIZATION",
+        title: "Patch Stride (S)",
+        body: "Step size between adjacent temporal tokens (default S=6 samples = 24 ms, giving 76% overlap).",
+        tip: "How to tune: Smaller stride creates denser overlapping tokens for finer temporal resolution."
+      },
+      "Spectrogram Ch.": {
+        cat: "ELECTRODE SELECT",
+        title: "Target Electrode for STFT",
+        body: "Selects which scalp channel is visualized in the Short-Time Fourier Transform (STFT) spectrogram.",
+        tip: "How to use: Inspect frontal/temporal electrodes (e.g., Fp1, F7, T7, C3) associated with speech planning."
+      },
+      "Temporal Tokens": {
+        cat: "FEATURE STAT",
+        title: "Extracted Sequence Length",
+        body: "Total number of overlapping time patches generated per trial from Patch P and Stride S.",
+        tip: "How to read: Directly controls sequence length fed into attention-based models like EEGConformer and LaBraM."
+      },
+      "Token Dim": {
+        cat: "FEATURE STAT",
+        title: "Flattened Patch Dimension",
+        body: "Feature vector size per token (Channels x Patch Length).",
+        tip: "How to read: Shows spatial-temporal richness encoded inside each 100 ms window."
+      },
+      "Trials Ready": {
+        cat: "FEATURE STAT",
+        title: "Encoded Trials Ready for Training",
+        body: "Count of trials successfully tokenized and profiled for Stage 4 model training.",
+        tip: "How to read: Matches Retained Trials from Stage 2."
+      },
+      "Spectral Band Power (Delta — Gamma)": {
+        cat: "WELCH SPECTRUM",
+        title: "Welch Canonical Band Power",
+        body: "Mean power across the 5 canonical EEG frequency bands: Delta (0.5–4 Hz), Theta (4–8 Hz), Alpha (8–13 Hz), Beta (13–30 Hz), and Gamma (30–100 Hz) via Welch's method (nperseg=128).",
+        tip: "How to read: Beta and Gamma bands carry key motor-imagery and covert-speech articulation signatures."
+      },
+      "STFT Spectrogram (Trial 0)": {
+        cat: "TIME-FREQUENCY PLOT",
+        title: "Short-Time Fourier Transform (STFT)",
+        body: "2D time-frequency heatmap (Hz vs. Time in seconds, nperseg=32, noverlap=28) showing how frequency energy evolves millisecond-by-millisecond during a single imagined word.",
+        tip: "How to read: Brighter yellow/orange bursts show moments of elevated spectral power in specific frequency bands."
+      },
+
+      // Stage 4: SOTA Model Training
+      "4. SOTA Model Training": {
+        cat: "STAGE 4 — BENCHMARKING",
+        title: "Unified 7-Model Training Harness",
+        body: "Trains and benchmarks all 7 architectures through the unified BaseEEGModel contract: CSP+SVM (classical), EEGNet, EEGConformer, FBCNet, DiffE, LaBraM, and EEGMamba.",
+        tip: "CPU Speed Tip: CSP+SVM (<1s), EEGNet & FBCNet (~5–15s) train fastest on CPU; Foundation models (LaBraM, EEGMamba) take ~15–35s for 10 epochs."
+      },
+      "Architecture": {
+        cat: "MODEL ZOO",
+        title: "7 Decoding Architectures",
+        body: "CSP+SVM (classical spatial baseline), EEGNet (compact CNN), EEGConformer (CNN + Self-Attention), FBCNet (multi-band log-variance CNN), DiffE (diffusion-inspired denoising), LaBraM (patch Transformer), EEGMamba (criss-cross spatial-temporal SSM).",
+        tip: "How to compare: Train multiple models on the same dataset; all runs auto-save to the Overview Leaderboard."
+      },
+      "Split": {
+        cat: "VALIDATION PROTOCOL",
+        title: "Trial Holdout vs. LOSO Cross-Validation",
+        body: "Trial Holdout evaluates within-subject generalization on unseen trials; LOSO (Leave-One-Subject-Out) trains on S-1 subjects and tests on a completely unseen person.",
+        tip: "How to choose: Use Trial Holdout for single-subject data (like sub-01); use LOSO for multi-subject datasets."
+      },
+      "Accuracy": {
+        cat: "CLASSIFICATION METRIC",
+        title: "Held-Out Test Accuracy",
+        body: "Percentage of unseen test trials classified into the exact correct imagined word.",
+        tip: "How to read: Compare directly against the Chance baseline shown below the percentage."
+      },
+      "Weighted F1": {
+        cat: "CLASSIFICATION METRIC",
+        title: "Weighted F1 Score",
+        body: "Harmonic mean of Precision and Recall weighted by class support, penalizing models that collapse onto only 1–2 words.",
+        tip: "How to read: Ranges 0.0 to 1.0; closer to Accuracy indicates balanced predictions across all words."
+      },
+      "Precision": {
+        cat: "CLASSIFICATION METRIC",
+        title: "Weighted Precision",
+        body: "Of all times the model predicted a given word, how often was it actually that word.",
+        tip: "How to read: High precision means fewer false-positive word emissions in a clinical BCI."
+      },
+      "Recall": {
+        cat: "CLASSIFICATION METRIC",
+        title: "Weighted Recall (Sensitivity)",
+        body: "Of all true occurrences of each imagined word, how many the decoder successfully detected.",
+        tip: "How to read: High recall means fewer missed speech attempts."
+      },
+      "Confusion Matrix": {
+        cat: "ERROR ANALYSIS",
+        title: "Per-Word Confusion Matrix",
+        body: "Grid comparing True Word (rows) vs. Predicted Word (columns). Dark diagonal cells are correct classifications; off-diagonal cells show which words get confused.",
+        tip: "How to read: Strong dark values along the top-left to bottom-right diagonal indicate clean word separation."
+      },
+
+      // Stage 5: Latent Lab
+      "5. Latent Lab": {
+        cat: "STAGE 5 — INTERPRETABILITY",
+        title: "Latent Space Geometric Auditing & XAI",
+        body: "Extracts penultimate bottleneck embeddings from the trained neural model to verify whether it learns true semantic word structure or merely memorizes subject cranial anatomy.",
+        tip: "Why it matters: Opens the 'black box' using UMAP/t-SNE/PCA, Silhouette scores, Channel Saliency, and Conformer Attention."
+      },
+      "UMAP": {
+        cat: "MANIFOLD PROJECTION",
+        title: "UMAP (Uniform Manifold Approximation)",
+        body: "Non-linear dimensionality reduction that projects high-dimensional neural embeddings into 2D while preserving both local neighborhood clusters and global manifold geometry.",
+        tip: "How to read: Tight, separated color clusters mean the model learned distinct internal representations."
+      },
+      "t-SNE": {
+        cat: "MANIFOLD PROJECTION",
+        title: "t-SNE Projection",
+        body: "Probabilistic non-linear projection focused strongly on preserving local pairwise similarity between nearby EEG trials.",
+        tip: "How to read: Great for spotting tight local word clusters; distances between far-apart clusters are less literal than UMAP."
+      },
+      "PCA": {
+        cat: "LINEAR PROJECTION",
+        title: "Principal Component Analysis (PCA)",
+        body: "Deterministic linear projection onto the top 2 orthogonal axes of maximum variance in the latent embedding space.",
+        tip: "How to read: Fast linear baseline; if classes separate even in PCA, the learned features are strongly linearly separable."
+      },
+      "Word Silhouette": {
+        cat: "CLUSTER METRIC",
+        title: "Word-Class Silhouette Score",
+        body: "Measures how tightly trials of the same imagined word cluster together compared to other words (ranges -1 to +1).",
+        tip: "How to read: Higher positive values (>0.15) indicate genuine semantic word clustering in latent space."
+      },
+      "Subject Silhouette": {
+        cat: "CONFOUND AUDIT",
+        title: "Subject-Identity Silhouette Score",
+        body: "Checks whether embeddings cluster by human speaker identity instead of spoken word (subject cranial confounding).",
+        tip: "How to read: Lower/near-zero is better for cross-subject generalization (N/A on single-subject data)."
+      },
+      "Intra / Inter Ratio": {
+        cat: "CLUSTER METRIC",
+        title: "Intra-Class to Inter-Class Distance Ratio",
+        body: "Ratio of average distance within the same word class divided by average distance between different word classes.",
+        tip: "How to read: Values below 1.0 mean trials of the same word sit closer together than different words (lower is tighter)."
+      },
+      "Embedding Space": {
+        cat: "2D MANIFOLD PLOT",
+        title: "Latent Embedding Scatter Plot",
+        body: "Each dot is one held-out EEG trial projected from the model's penultimate layer, colored by Word Class or Subject ID.",
+        tip: "How to use: Toggle 'Word Class' vs. 'Subject ID' above to visually audit semantic vs. anatomical separation."
+      },
+      "Top Channel Saliency": {
+        cat: "GRADIENT XAI",
+        title: "Input-Gradient Channel Saliency",
+        body: "Ranks which scalp EEG electrodes had the strongest gradient impact on the model's classification decision.",
+        tip: "How to read: Highlights neurophysiologically active cortical sensors driving the prediction."
+      },
+      "Conformer Multi-Head Self-Attention (Temporal Patch Matrix)": {
+        cat: "TRANSFORMER XAI",
+        title: "Conformer Self-Attention Matrix",
+        body: "Heatmap showing which temporal EEG patches (Keys) each Query patch attends to inside EEGConformer's Transformer encoder.",
+        tip: "How to read: Bright bands highlight the exact time windows during speech imagination the Transformer relies on."
+      },
+
+      // Stage 6: Safety Gate
+      "Safety Gate": {
+        cat: "STAGE 6 — CLINICAL SAFETY",
+        title: "Calibrated Clinical Abstention Gate",
+        body: "Simulates real-time assistive speech output using temperature-scaled probabilities. If confidence falls below threshold tau, the system safely abstains instead of speaking a wrong word.",
+        tip: "Why it matters: In clinical ALS/LIS BCIs, staying silent ('UNCLEAR / ABSTAIN') is far safer than emitting a wrong command."
+      },
+      "Confidence Threshold (tau)": {
+        cat: "SAFETY CONTROL",
+        title: "Abstention Threshold (tau)",
+        body: "Minimum calibrated probability (default 0.65) required before the BCI is permitted to emit a decoded word.",
+        tip: "How to use: Drag higher (0.75–0.85) for stricter clinical safety (more abstentions, fewer errors); drag lower for higher throughput."
+      },
+      "Decoded Output": {
+        cat: "LIVE SIMULATOR",
+        title: "Safety-Gated Speech Output",
+        body: "Displays the emitted word (and optionally speaks it aloud via Web Speech TTS) when confidence >= tau, or flags [UNCLEAR / ABSTAIN] when uncertain.",
+        tip: "How to use: Click 'Decode Next Trial' to step through held-out test trials live during your demo."
+      },
+      "Class Probabilities": {
+        cat: "CALIBRATED OUTPUT",
+        title: "Temperature-Scaled Word Probabilities",
+        body: "Calibrated softmax probability distribution across every candidate word for the current test trial.",
+        tip: "How to read: Colored bars exceed threshold tau; gray bars fall below tau and trigger abstention."
+      }
+    };
+
+    function initGlossaryPopovers() {
+      let pop = document.getElementById("voice-info-popover");
+      if (!pop) {
+        pop = document.createElement("div");
+        pop.id = "voice-info-popover";
+        pop.innerHTML = `<div class="pop-cat"></div><div class="pop-title"></div><div class="pop-body"></div><div class="pop-tip"></div><div class="pop-foot">Hover to preview · Click badge to pin · Esc to close</div>`;
+        document.body.appendChild(pop);
+      }
+
+      let pinnedBadge = null;
+      let hideTimer = null;
+
+      function positionPopover(badge) {
+        const r = badge.getBoundingClientRect();
+        pop.style.left = "0px";
+        pop.style.top = "0px";
+        const pw = pop.offsetWidth || 320;
+        const ph = pop.offsetHeight || 160;
+        let left = r.left + r.width / 2 - pw / 2;
+        left = Math.max(12, Math.min(window.innerWidth - pw - 12, left));
+        let top = r.bottom + 10;
+        if (top + ph > window.innerHeight - 12) {
+          top = Math.max(12, r.top - ph - 10);
+        }
+        pop.style.left = `${Math.round(left)}px`;
+        pop.style.top = `${Math.round(top)}px`;
+      }
+
+      function showPopover(badge, key) {
+        const info = GLOSSARY[key];
+        if (!info) return;
+        clearTimeout(hideTimer);
+        pop.querySelector(".pop-cat").textContent = info.cat;
+        pop.querySelector(".pop-title").textContent = info.title;
+        pop.querySelector(".pop-body").textContent = info.body;
+        pop.querySelector(".pop-tip").textContent = info.tip;
+        pop.classList.add("show");
+        positionPopover(badge);
+      }
+
+      function hidePopover(force = false) {
+        if (pinnedBadge && !force) return;
+        if (pinnedBadge) {
+          pinnedBadge.classList.remove("pinned");
+          pinnedBadge = null;
+        }
+        pop.classList.remove("show");
+      }
+
+      pop.addEventListener("mouseenter", () => clearTimeout(hideTimer));
+      pop.addEventListener("mouseleave", () => {
+        if (!pinnedBadge) hideTimer = setTimeout(() => hidePopover(false), 120);
+      });
+
+      document.addEventListener("click", (e) => {
+        if (!e.target.closest(".info-badge") && !e.target.closest("#voice-info-popover")) {
+          hidePopover(true);
+        }
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") hidePopover(true);
+      });
+
+      // Automatically attach (i) badges to matching headings, KPI labels, chart titles, and method buttons
+      const selectors = ".page-title, .kpi-label, .card-title, #btn-m-UMAP, #btn-m-t-SNE, #btn-m-PCA";
+      document.querySelectorAll(selectors).forEach((el) => {
+        if (el.querySelector(".info-badge") || el.nextElementSibling?.classList.contains("info-badge")) return;
+        const label = el.textContent.trim().replace(/\s+/g, " ");
+        let key = GLOSSARY[label] ? label : null;
+        if (!key && el.id === "tr-curve-title") key = "Training & Validation Accuracy";
+        if (!key && el.id === "det-name") key = "Run Inspector";
+        if (!key && el.id === "lat-title") key = "Embedding Space";
+        if (!key && el.id === "sim-trial-meta") key = "Decoded Output";
+        if (!key && el.id === "ft-spec-title") key = "STFT Spectrogram (Trial 0)";
+        if (!key) return;
+
+        const badge = document.createElement("button");
+        badge.type = "button";
+        badge.className = "info-badge";
+        badge.setAttribute("aria-label", `Info about ${key}`);
+        badge.textContent = "i";
+
+        badge.addEventListener("mouseenter", () => showPopover(badge, key));
+        badge.addEventListener("mouseleave", () => {
+          if (!pinnedBadge) hideTimer = setTimeout(() => hidePopover(false), 160);
+        });
+        badge.addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (pinnedBadge === badge) {
+            hidePopover(true);
+          } else {
+            if (pinnedBadge) pinnedBadge.classList.remove("pinned");
+            pinnedBadge = badge;
+            badge.classList.add("pinned");
+            showPopover(badge, key);
+          }
+        });
+
+        if (el.tagName === "BUTTON") {
+          el.insertAdjacentElement("afterend", badge);
+        } else {
+          el.appendChild(badge);
+        }
+      });
+    }
+
+    initGlossaryPopovers();
     refreshAll();
   </script>
 </body>
