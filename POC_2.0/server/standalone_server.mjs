@@ -159,16 +159,54 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, data);
     }
 
+    // Chunked disk-streaming ZIP upload (handles 150MB+ BIDS archives cleanly on localhost & Render)
+    if (pathname === "/api/dataset/upload-chunk" && req.method === "POST") {
+      const uploadId = (url.searchParams.get("upload_id") || "").replace(/[^a-zA-Z0-9_-]/g, "");
+      if (!uploadId) return sendJson(res, 400, { error: "Missing upload_id" });
+      const uploadDir = path.join(DATA_DIR, "uploads", uploadId);
+      fs.mkdirSync(uploadDir, { recursive: true });
+      const zipPath = path.join(uploadDir, "dataset.zip");
+      const flags = url.searchParams.get("index") === "0" ? "w" : "a";
+      await new Promise((resolve, reject) => {
+        const ws = fs.createWriteStream(zipPath, { flags });
+        req.pipe(ws);
+        ws.on("finish", resolve);
+        ws.on("error", reject);
+        req.on("error", reject);
+      });
+      return sendJson(res, 200, { ok: true, upload_id: uploadId });
+    }
+
+    if (pathname === "/api/dataset/upload-finish" && req.method === "POST") {
+      const body = await readBody(req);
+      const uploadId = String(body.upload_id || "").replace(/[^a-zA-Z0-9_-]/g, "");
+      const lang = body.language || "English";
+      const zipPath = path.join(DATA_DIR, "uploads", uploadId, "dataset.zip");
+      if (!fs.existsSync(zipPath)) return sendJson(res, 400, { error: "Uploaded ZIP not found on disk." });
+      const data = await proxyML("/ml/dataset/load-zip-path", {
+        method: "POST",
+        body: JSON.stringify({ zip_path: zipPath, language: lang }),
+      });
+      return sendJson(res, 200, data);
+    }
+
     if (pathname === "/api/dataset/upload-zip" && req.method === "POST") {
       const lang = url.searchParams.get("language") || "English";
-      const buf = await readRawBuffer(req);
-      const mlRes = await fetch(`${ML_SERVICE_URL}/ml/dataset/upload-zip?language=${encodeURIComponent(lang)}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/zip" },
-        body: buf,
+      const uploadId = `zip_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      const uploadDir = path.join(DATA_DIR, "uploads", uploadId);
+      fs.mkdirSync(uploadDir, { recursive: true });
+      const zipPath = path.join(uploadDir, "dataset.zip");
+      await new Promise((resolve, reject) => {
+        const ws = fs.createWriteStream(zipPath);
+        req.pipe(ws);
+        ws.on("finish", resolve);
+        ws.on("error", reject);
+        req.on("error", reject);
       });
-      const data = await mlRes.json();
-      if (!mlRes.ok) throw new Error(data.detail || `Upload failed (${mlRes.status})`);
+      const data = await proxyML("/ml/dataset/load-zip-path", {
+        method: "POST",
+        body: JSON.stringify({ zip_path: zipPath, language: lang }),
+      });
       return sendJson(res, 200, data);
     }
 

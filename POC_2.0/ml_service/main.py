@@ -261,6 +261,44 @@ def select_language(req: SelectLanguageRequest):
     return out
 
 
+class LoadZipPathRequest(BaseModel):
+    zip_path: str
+    language: str = "English"
+
+
+@app.post("/ml/dataset/load-zip-path")
+def load_dataset_zip_path(req: LoadZipPathRequest):
+    """Extract and load a BIDS .zip already streamed to disk by the Node.js gateway."""
+    from uuid import uuid4
+
+    try:
+        archive_path = Path(req.zip_path).expanduser().resolve()
+        if not archive_path.is_file() or archive_path.stat().st_size == 0:
+            raise HTTPException(status_code=400, detail="Uploaded ZIP file is missing or empty.")
+        extract_dir = archive_path.parent / f"extracted_{uuid4().hex[:8]}"
+        extracted_root = extract_bids_archive(archive_path, extract_dir)
+        manifest = scan_bids_eeg_dataset(extracted_root)
+        if not manifest:
+            raise HTTPException(
+                status_code=400,
+                detail="No valid BIDS EEG recordings found inside ZIP (check that .bdf files are real data, not 211-byte Git-Annex pointers).",
+            )
+        trials = load_bids_trials(extracted_root)
+        source = f"{req.language} ZIP ({len(manifest)} recordings)"
+        summary = _summarize_trials(trials, source)
+        summary["language"] = req.language
+        STATE["datasets"][req.language] = {"path": source, "trials": trials, "summary": summary}
+        STATE["active_language"] = req.language
+        STATE["trials"] = trials
+        STATE["dataset_path"] = source
+        STATE["processed"] = None
+        return summary
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @app.post("/ml/dataset/upload-zip")
 async def upload_dataset_zip(request: Request, language: str = "English"):
     """Accept raw BIDS .zip bytes, extract safely via voice.data.loader, and load trials."""

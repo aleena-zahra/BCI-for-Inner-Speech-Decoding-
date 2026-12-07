@@ -1790,16 +1790,40 @@
     async function uploadZipDataset() {
       const input = document.getElementById("ds-zip");
       if (!input.files || !input.files.length) return setError("Choose a .zip BIDS archive first.");
-      setError(null); setBusy(`Uploading ${state.activeLang} BIDS ZIP...`);
+      setError(null);
       try {
         const file = input.files[0];
-        const res = await fetch(`/api/dataset/upload-zip?language=${encodeURIComponent(state.activeLang)}`, {
+        const CHUNK_SIZE = 8 * 1024 * 1024; // 8 MB chunks (bypasses Render 100MB limit & low RAM)
+        const totalChunks = Math.max(1, Math.ceil(file.size / CHUNK_SIZE));
+        const uploadId = `u_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+
+        for (let i = 0; i < totalChunks; i++) {
+          const pct = Math.round(((i + 1) / totalChunks) * 100);
+          setBusy(`Uploading ${file.name} (${pct}%)...`);
+          const slice = file.slice(i * CHUNK_SIZE, Math.min(file.size, (i + 1) * CHUNK_SIZE));
+          const cRes = await fetch(`/api/dataset/upload-chunk?upload_id=${uploadId}&index=${i}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/octet-stream" },
+            body: slice,
+          });
+          const cText = await cRes.text();
+          let cData = {};
+          try { cData = cText ? JSON.parse(cText) : {}; } catch {}
+          if (!cRes.ok) throw new Error(cData.error || cData.detail || `Chunk ${i + 1}/${totalChunks} failed (HTTP ${cRes.status})`);
+        }
+
+        setBusy(`Extracting & loading ${state.activeLang} BIDS ZIP...`);
+        const res = await fetch("/api/dataset/upload-finish", {
           method: "POST",
-          headers: { "Content-Type": "application/zip" },
-          body: file,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ upload_id: uploadId, language: state.activeLang }),
         });
-        const ds = await res.json();
-        if (!res.ok) throw new Error(ds.error || ds.detail || "ZIP upload failed");
+        const text = await res.text();
+        let ds = {};
+        try { ds = text ? JSON.parse(text) : {}; } catch {
+          throw new Error(`Server returned non-JSON response (HTTP ${res.status}): ${text.slice(0, 140) || "empty body"}`);
+        }
+        if (!res.ok) throw new Error(ds.error || ds.detail || `ZIP load failed (HTTP ${res.status})`);
         applyDatasetSummary(ds);
       } catch (e) { setError(e.message); } finally { setBusy(null); }
     }
