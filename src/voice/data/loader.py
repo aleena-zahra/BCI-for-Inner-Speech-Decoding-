@@ -69,6 +69,21 @@ def _matching_events(eeg_path: Path, tsv_paths: list[Path]) -> Path | None:
     return candidates[0][1]
 
 
+def _is_git_annex_or_empty(path: Path) -> bool:
+    """Return True if a BIDS EEG file is empty or an unfetched Git-Annex/DataLad pointer."""
+    try:
+        size = path.stat().st_size
+        if size == 0:
+            return True
+        if size < 1024:
+            head = path.read_bytes()[:256]
+            if b".git/annex" in head or b"git-annex" in head or head.startswith(b"version https://git-lfs"):
+                return True
+    except OSError:
+        return True
+    return False
+
+
 def scan_bids_eeg_dataset(root_dir: str | os.PathLike) -> dict[str, dict[str, Any]]:
     """Find EEG recordings and their matching events tables in a BIDS tree."""
     root = Path(root_dir).expanduser().resolve()
@@ -79,6 +94,8 @@ def scan_bids_eeg_dataset(root_dir: str | os.PathLike) -> dict[str, dict[str, An
     runs: dict[str, dict[str, Any]] = {}
     for eeg_path in paths:
         if eeg_path.suffix.lower() not in EEG_SUFFIXES:
+            continue
+        if _is_git_annex_or_empty(eeg_path):
             continue
         entities = _entities(eeg_path)
         subject = f"sub-{entities['sub']}" if "sub" in entities else None
