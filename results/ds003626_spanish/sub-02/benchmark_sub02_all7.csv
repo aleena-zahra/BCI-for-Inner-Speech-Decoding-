@@ -1,0 +1,8 @@
+subject,model,run_id,split,epochs,n_trials,accuracy_pct,chance_pct,gain_over_chance_pct,weighted_f1,precision,recall,ece_before,ece_after,gated_acc_pct,abstention_pct,word_silhouette,subject_silhouette,intra_inter_ratio,train_time_s
+sub-02,CSP + SVM,run_1796652163880,trial,0,80,6.25,25.0,-18.75,0.0625,0.0625,0.0625,,,,,-0.1266,,,41.59
+sub-02,EEGNet,run_1796652178796,trial,15,80,31.25,25.0,6.25,0.2917,0.275,0.3125,0.2115,0.2626,31.25,100.0,-0.0308,,,14.91
+sub-02,EEGConformer,run_1796652187983,trial,15,80,18.75,25.0,-6.25,0.1548,0.1458,0.1875,0.0872,0.0872,18.75,100.0,-0.1327,,,8.57
+sub-02,FBCNet,run_1796652194906,trial,15,80,25.0,25.0,0.0,0.2361,0.225,0.25,0.1734,0.226,25.0,100.0,-0.0267,,,6.87
+sub-02,DiffE,run_1796652210630,trial,15,80,31.25,25.0,6.25,0.2738,0.325,0.3125,0.5442,0.4297,20.0,37.5,-0.0711,,,15.56
+sub-02,LaBraM,run_1796652295318,trial,8,80,25.0,25.0,0.0,0.1,0.0625,0.25,0.036,0.0306,25.0,100.0,-0.1457,,,84.63
+sub-02,EEGMamba,run_1796652396987,trial,8,80,25.0,25.0,0.0,0.1,0.0625,0.25,0.0388,0.0334,25.0,100.0,-0.2086,,,100.51

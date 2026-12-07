@@ -1,0 +1,8 @@
+subject,model,run_id,split,epochs,n_trials,accuracy_pct,chance_pct,gain_over_chance_pct,weighted_f1,precision,recall,ece_before,ece_after,gated_acc_pct,abstention_pct,word_silhouette,subject_silhouette,intra_inter_ratio,train_time_s
+all_subjects_loso,CSP + SVM,run_1796652673058,loso,0,200,26.5,25.0,1.5,0.265,0.265,0.265,,,,,-0.0245,0.7628,,116.36
+all_subjects_loso,EEGNet,run_1796652736573,loso,10,200,21.5,25.0,-3.5,0.2154,0.2161,0.215,0.1896,0.1674,21.5,100.0,-0.0116,,,63.51
+all_subjects_loso,EEGConformer,run_1796652777538,loso,10,200,25.0,25.0,0.0,0.2443,0.2625,0.25,0.0108,0.0145,25.0,100.0,-0.0449,,,40.29
+all_subjects_loso,FBCNet,run_1796652810746,loso,10,200,24.0,25.0,-1.0,0.2349,0.24,0.24,0.1723,0.1279,24.0,100.0,-0.01,,,33.13
+all_subjects_loso,DiffE,run_1796652847451,loso,10,200,27.0,25.0,2.0,0.2581,0.2726,0.27,0.3345,0.2864,21.43,82.5,-0.031,,,36.46
+all_subjects_loso,LaBraM,run_1796653286862,loso,5,200,25.0,25.0,0.0,0.1652,0.125,0.25,0.0183,0.0183,25.0,100.0,-0.062,,,439.34
+all_subjects_loso,EEGMamba,run_1796653693950,loso,5,200,24.0,25.0,-1.0,0.2002,0.1761,0.24,0.034,0.0283,24.0,100.0,-0.0824,,,404.2
