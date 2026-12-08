@@ -6,14 +6,19 @@ modifying 01_GitHub_Codebase_VOICE or POC/.
 
 from __future__ import annotations
 
+import gc
 import os
+import shutil
 import sys
+import threading
 import time
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 import numpy as np
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
@@ -266,57 +271,35 @@ class LoadZipPathRequest(BaseModel):
     language: str = "English"
 
 
-@app.post("/ml/dataset/load-zip-path")
-def load_dataset_zip_path(req: LoadZipPathRequest):
-    """Extract and load a BIDS .zip already streamed to disk by the Node.js gateway."""
-    from uuid import uuid4
+UPLOAD_JOBS: dict[str, dict[str, Any]] = {}
+_UPLOAD_JOBS_LOCK = threading.Lock()
 
+
+def _load_zip_archive_sync(archive_path: Path, language: str) -> dict[str, Any]:
+    """Extract a saved BIDS ZIP archive on disk, load trials, and clean up temp files."""
+    upload_dir = archive_path.parent
     try:
-        archive_path = Path(req.zip_path).expanduser().resolve()
         if not archive_path.is_file() or archive_path.stat().st_size == 0:
             raise HTTPException(status_code=400, detail="Uploaded ZIP file is missing or empty.")
-        extract_dir = archive_path.parent / f"extracted_{uuid4().hex[:8]}"
+
+        # Free previous state in the target slot before allocating new epoch tensors
+        # so 512 MB cloud containers do not hold two large recordings at once.
+        STATE["processed"] = None
+        STATE["datasets"].pop(language, None)
+        if STATE["active_language"] == language:
+            STATE["trials"] = None
+        gc.collect()
+
+        extract_dir = upload_dir / f"extracted_{uuid4().hex[:8]}"
         extracted_root = extract_bids_archive(archive_path, extract_dir)
+        archive_path.unlink(missing_ok=True)
+
         manifest = scan_bids_eeg_dataset(extracted_root)
         if not manifest:
             raise HTTPException(
                 status_code=400,
                 detail="No valid BIDS EEG recordings found inside ZIP (check that .bdf files are real data, not 211-byte Git-Annex pointers).",
             )
-        trials = load_bids_trials(extracted_root)
-        source = f"{req.language} ZIP ({len(manifest)} recordings)"
-        summary = _summarize_trials(trials, source)
-        summary["language"] = req.language
-        STATE["datasets"][req.language] = {"path": source, "trials": trials, "summary": summary}
-        STATE["active_language"] = req.language
-        STATE["trials"] = trials
-        STATE["dataset_path"] = source
-        STATE["processed"] = None
-        return summary
-    except HTTPException:
-        raise
-    except Exception as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-
-
-@app.post("/ml/dataset/upload-zip")
-async def upload_dataset_zip(request: Request, language: str = "English"):
-    """Accept raw BIDS .zip bytes, extract safely via voice.data.loader, and load trials."""
-    from uuid import uuid4
-
-    try:
-        payload = await request.body()
-        if not payload:
-            raise HTTPException(status_code=400, detail="Empty ZIP file uploaded.")
-        upload_root = Path(__file__).resolve().parent.parent / "server" / "data" / "uploads" / uuid4().hex
-        upload_root.mkdir(parents=True, exist_ok=True)
-        archive_path = upload_root / "dataset.zip"
-        archive_path.write_bytes(payload)
-
-        extracted_root = extract_bids_archive(archive_path, upload_root / "extracted")
-        manifest = scan_bids_eeg_dataset(extracted_root)
-        if not manifest:
-            raise HTTPException(status_code=400, detail="No supported BIDS EEG files found inside ZIP.")
         trials = load_bids_trials(extracted_root)
         source = f"{language} ZIP ({len(manifest)} recordings)"
         summary = _summarize_trials(trials, source)
@@ -328,9 +311,82 @@ async def upload_dataset_zip(request: Request, language: str = "English"):
         STATE["processed"] = None
         summary["loaded_languages"] = list(STATE["datasets"].keys())
         return summary
+    finally:
+        shutil.rmtree(upload_dir, ignore_errors=True)
+        gc.collect()
+
+
+@app.post("/ml/dataset/load-zip-path")
+def load_dataset_zip_path(req: LoadZipPathRequest):
+    """Extract and load a BIDS .zip already streamed to disk by the Node.js gateway."""
+    try:
+        archive_path = Path(req.zip_path).expanduser().resolve()
+        return _load_zip_archive_sync(archive_path, req.language)
     except HTTPException:
         raise
     except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/ml/dataset/load-zip-path-async")
+def load_dataset_zip_path_async(req: LoadZipPathRequest):
+    """Start background ZIP extraction & loading so reverse proxies never hit HTTP timeouts."""
+    archive_path = Path(req.zip_path).expanduser().resolve()
+    if not archive_path.is_file() or archive_path.stat().st_size == 0:
+        raise HTTPException(status_code=400, detail="Uploaded ZIP file is missing or empty.")
+
+    job_id = uuid4().hex
+    with _UPLOAD_JOBS_LOCK:
+        UPLOAD_JOBS[job_id] = {"status": "running", "stage": f"Extracting & loading {req.language} BIDS ZIP..."}
+
+    def _worker():
+        try:
+            summary = _load_zip_archive_sync(archive_path, req.language)
+            with _UPLOAD_JOBS_LOCK:
+                UPLOAD_JOBS[job_id] = {"status": "done", "summary": summary}
+        except HTTPException as exc:
+            with _UPLOAD_JOBS_LOCK:
+                UPLOAD_JOBS[job_id] = {"status": "error", "detail": exc.detail, "status_code": exc.status_code}
+        except Exception as exc:
+            with _UPLOAD_JOBS_LOCK:
+                UPLOAD_JOBS[job_id] = {"status": "error", "detail": str(exc), "status_code": 400}
+
+    threading.Thread(target=_worker, daemon=True).start()
+    return {"job_id": job_id, "status": "running"}
+
+
+@app.get("/ml/dataset/upload-status/{job_id}")
+def get_upload_job_status(job_id: str):
+    """Poll background BIDS ZIP loading status."""
+    with _UPLOAD_JOBS_LOCK:
+        job = UPLOAD_JOBS.get(job_id)
+        if not job:
+            raise HTTPException(status_code=404, detail="Upload job not found or expired.")
+        if job["status"] != "running":
+            return UPLOAD_JOBS.pop(job_id)
+        return dict(job)
+
+
+@app.post("/ml/dataset/upload-zip")
+async def upload_dataset_zip(request: Request, language: str = "English"):
+    """Stream raw BIDS .zip bytes to disk, extract safely via voice.data.loader, and load trials."""
+    upload_root = Path(__file__).resolve().parent.parent / "server" / "data" / "uploads" / uuid4().hex
+    try:
+        upload_root.mkdir(parents=True, exist_ok=True)
+        archive_path = upload_root / "dataset.zip"
+        total_bytes = 0
+        with archive_path.open("wb") as fh:
+            async for chunk in request.stream():
+                if chunk:
+                    fh.write(chunk)
+                    total_bytes += len(chunk)
+        if total_bytes == 0:
+            raise HTTPException(status_code=400, detail="Empty ZIP file uploaded.")
+        return await run_in_threadpool(_load_zip_archive_sync, archive_path, language)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        shutil.rmtree(upload_root, ignore_errors=True)
         raise HTTPException(status_code=500, detail=str(exc))
 
 

@@ -33,7 +33,7 @@ def load_bids_trials(
     if not run_infos:
         raise ValueError(f"No supported BIDS EEG recordings found in {root_dir}")
 
-    loaded = [parse_and_load_eeg(info) + (info,) for info in run_infos]
+    loaded = [parse_and_load_eeg(info, preload=False) + (info,) for info in run_infos]
     label_names = tuple(sorted({str(label) for _, _, labels, _, _, _ in loaded for label in labels}))
     if len(label_names) < 2:
         raise ValueError("At least two distinct event labels are required for classification")
@@ -65,18 +65,30 @@ def load_bids_trials(
             tmin=tmin,
             tmax=tmax,
             baseline=None,
-            preload=True,
+            preload=False,
             reject_by_annotation=True,
             verbose=False,
         )
-        if not len(epochs):
+        epochs.drop_bad(verbose=False)
+        n_epochs = len(epochs)
+        if not n_epochs:
             continue
-        # MNE stores EEG in volts; use microvolts consistently with the UI and
-        # amplitude-rejection threshold used by EEGPreprocessor.
-        signal_parts.append((epochs.get_data() * 1e6).astype(np.float32, copy=False))
-        label_parts.append(epochs.events[:, 2])
-        subject_parts.append(np.repeat(meta["subject"], len(epochs)))
-        run_parts.append(np.repeat(meta["run_id"], len(epochs)))
+        # Load epochs in bounded batches directly into float32 to keep peak RAM
+        # well below 512 MB container limits on large BDF recordings.
+        n_ch = len(raw.ch_names)
+        n_times = len(epochs.times)
+        epoch_data = np.empty((n_epochs, n_ch, n_times), dtype=np.float32)
+        batch_size = 32
+        for start in range(0, n_epochs, batch_size):
+            stop = min(n_epochs, start + batch_size)
+            chunk = epochs[start:stop].get_data(copy=False).astype(np.float32)
+            chunk *= 1e6
+            epoch_data[start:stop] = chunk
+        signal_parts.append(epoch_data)
+        label_parts.append(epochs.events[:, 2].copy())
+        subject_parts.append(np.repeat(meta["subject"], n_epochs))
+        run_parts.append(np.repeat(meta["run_id"], n_epochs))
+        del epochs
 
     if not signal_parts:
         raise ValueError("No complete event-locked trials were found in the selected recordings")

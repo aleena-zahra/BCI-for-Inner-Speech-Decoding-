@@ -115,7 +115,7 @@ def scan_bids_eeg_dataset(root_dir: str | os.PathLike) -> dict[str, dict[str, An
     return runs
 
 
-def _read_raw(eeg_file: str):
+def _read_raw(eeg_file: str, *, preload: bool = True):
     suffix = Path(eeg_file).suffix.lower()
     readers = {
         ".bdf": mne.io.read_raw_bdf,
@@ -125,7 +125,7 @@ def _read_raw(eeg_file: str):
     }
     if suffix not in readers:
         raise ValueError(f"Unsupported EEG format: {eeg_file}")
-    raw = readers[suffix](eeg_file, preload=True, verbose=False)
+    raw = readers[suffix](eeg_file, preload=preload, verbose=False)
     raw.pick("eeg")
     if not raw.ch_names:
         raise ValueError(f"No EEG channels found in {eeg_file}")
@@ -176,10 +176,10 @@ def _events_from_tsv(raw, events_file: str) -> tuple[np.ndarray, dict[str, int],
     return events, event_id, names
 
 
-def parse_and_load_eeg(run_info: dict[str, Any]):
+def parse_and_load_eeg(run_info: dict[str, Any], *, preload: bool = True):
     """Load one run and return raw EEG, events, labels, class names, and metadata."""
     eeg_file = run_info["eeg_file"]
-    raw = _read_raw(eeg_file)
+    raw = _read_raw(eeg_file, preload=preload)
     events_file = run_info.get("events_file")
     if events_file and Path(events_file).is_file():
         events, event_id, class_names = _events_from_tsv(raw, events_file)

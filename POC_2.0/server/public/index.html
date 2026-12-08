@@ -1475,11 +1475,27 @@
       box.classList.toggle("show", !!msg);
     }
 
+    async function parseJsonSafe(res, fallbackMsg = "Request failed") {
+      const text = await res.text();
+      let data = {};
+      if (text) {
+        try {
+          data = JSON.parse(text);
+        } catch {
+          throw new Error(`${fallbackMsg} (HTTP ${res.status}): ${text.slice(0, 140)}`);
+        }
+      } else if (!res.ok) {
+        throw new Error(`${fallbackMsg} (HTTP ${res.status}: empty response)`);
+      } else {
+        throw new Error(`${fallbackMsg}: empty response (HTTP ${res.status})`);
+      }
+      if (!res.ok) throw new Error(data.error || data.detail || `${fallbackMsg} (HTTP ${res.status})`);
+      return data;
+    }
+
     async function api(url, opts = {}) {
       const res = await fetch(url, { headers: { "Content-Type": "application/json" }, ...opts });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || data.detail || "Request failed");
-      return data;
+      return parseJsonSafe(res, "Request failed");
     }
 
     async function refreshAll() {
@@ -1818,12 +1834,21 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ upload_id: uploadId, language: state.activeLang }),
         });
-        const text = await res.text();
-        let ds = {};
-        try { ds = text ? JSON.parse(text) : {}; } catch {
-          throw new Error(`Server returned non-JSON response (HTTP ${res.status}): ${text.slice(0, 140) || "empty body"}`);
+        let ds = await parseJsonSafe(res, "ZIP load failed");
+        if (ds.job_id && ds.status === "running") {
+          while (true) {
+            await new Promise((r) => setTimeout(r, 1500));
+            const stRes = await fetch(`/api/dataset/upload-status?job_id=${encodeURIComponent(ds.job_id)}`);
+            const st = await parseJsonSafe(stRes, "ZIP status check failed");
+            if (st.status === "done") {
+              ds = st.summary;
+              break;
+            }
+            if (st.status === "error") {
+              throw new Error(st.detail || "ZIP load failed");
+            }
+          }
         }
-        if (!res.ok) throw new Error(ds.error || ds.detail || `ZIP load failed (HTTP ${res.status})`);
         applyDatasetSummary(ds);
       } catch (e) { setError(e.message); } finally { setBusy(null); }
     }

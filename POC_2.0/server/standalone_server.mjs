@@ -79,6 +79,24 @@ function sendJson(res, status, data) {
   res.end(JSON.stringify(data));
 }
 
+async function readMlJson(res) {
+  const raw = await res.text();
+  let data = {};
+  if (raw) {
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      throw new Error(`ML service returned non-JSON (${res.status}): ${raw.slice(0, 180)}`);
+    }
+  } else if (!res.ok) {
+    throw new Error(`ML service error (${res.status}): empty response`);
+  }
+  if (!res.ok) {
+    throw new Error(data.detail || data.error || `ML service error (${res.status})`);
+  }
+  return data;
+}
+
 async function proxyML(endpoint, options = {}, maxRetries = 12) {
   let lastErr;
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
@@ -87,11 +105,7 @@ async function proxyML(endpoint, options = {}, maxRetries = 12) {
         headers: { "Content-Type": "application/json" },
         ...options,
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.detail || `ML service error (${res.status})`);
-      }
-      return data;
+      return await readMlJson(res);
     } catch (err) {
       lastErr = err;
       const isConnErr = err.cause?.code === "ECONNREFUSED" || /fetch failed|ECONNREFUSED/i.test(err.message);
@@ -183,10 +197,17 @@ const server = http.createServer(async (req, res) => {
       const lang = body.language || "English";
       const zipPath = path.join(DATA_DIR, "uploads", uploadId, "dataset.zip");
       if (!fs.existsSync(zipPath)) return sendJson(res, 400, { error: "Uploaded ZIP not found on disk." });
-      const data = await proxyML("/ml/dataset/load-zip-path", {
+      const data = await proxyML("/ml/dataset/load-zip-path-async", {
         method: "POST",
         body: JSON.stringify({ zip_path: zipPath, language: lang }),
       });
+      return sendJson(res, 202, data);
+    }
+
+    if (pathname === "/api/dataset/upload-status" && req.method === "GET") {
+      const jobId = String(url.searchParams.get("job_id") || "").replace(/[^a-zA-Z0-9_-]/g, "");
+      if (!jobId) return sendJson(res, 400, { error: "Missing job_id" });
+      const data = await proxyML(`/ml/dataset/upload-status/${encodeURIComponent(jobId)}`);
       return sendJson(res, 200, data);
     }
 
@@ -257,6 +278,7 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+server.requestTimeout = 600000;
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`[V.O.I.C.E.] Dashboard & API running at http://0.0.0.0:${PORT}`);
 });
